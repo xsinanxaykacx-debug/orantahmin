@@ -388,10 +388,10 @@ function App() {
     return [...merged, ...liveOnly];
   }, [bulletin, fotmobLiveStates, fotmobFinishedMatches, iddaaLiveMatches]);
   const todayKey = todayIstanbulKey();
-  const displayMatches = matches.filter(match => {
+  const displayMatches = useMemo(() => matches.filter(match => {
     const matchKey = matchDateKey(match);
     return !matchKey || matchKey >= todayKey;
-  });
+  }), [matches, todayKey]);
 
   const allMatchesForFilters = displayMatches;
   const availableLeagues = useMemo(() => {
@@ -406,7 +406,12 @@ function App() {
 
   useEffect(() => {
     const availableLeagueNames = new Set(availableLeagues.map(([league]) => league));
-    setSelectedLeagues(current => current.filter(league => availableLeagueNames.has(league)));
+    setSelectedLeagues(current => {
+      const next = current.filter(league => availableLeagueNames.has(league));
+      return next.length === current.length && next.every((league, index) => league === current[index])
+        ? current
+        : next;
+    });
   }, [availableLeagues]);
 
   const applyMatchFilters = (rows: DisplayMatch[]) => rows.filter(match => {
