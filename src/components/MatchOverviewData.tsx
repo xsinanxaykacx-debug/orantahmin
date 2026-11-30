@@ -8,7 +8,7 @@ type Payload = { data?: Record<string, any> };
 const arr = (value: any): any[] => Array.isArray(value) ? value : [];
 const pick = (...values: any[]) => values.find(value => value !== undefined && value !== null && value !== "");
 const str = (value: any) => typeof value === "string" || typeof value === "number" ? String(value) : "";
-const norm = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
+const norm = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
 
 function FormDots({ value }: { value: any }) {
   const raw = arr(value).length ? arr(value).map((item: any) => str(pick(item?.value, item?.result, item))).join("") : str(value);
