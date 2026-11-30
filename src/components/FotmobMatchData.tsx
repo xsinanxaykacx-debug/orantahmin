@@ -4,7 +4,6 @@ import type { BulletinMatch } from "../types/match";
 type Match = BulletinMatch & { sourceRecords: BulletinMatch[] };
 type MapRow = { iddaaEventId?: string; state?: string; fotmobMatchId?: number | string; fotmobLeagueId?: number | string; league?: string };
 type FotmobPayload = { data?: any; error?: string };
-type TeamForm = { homeName: string; awayName: string; home: any; away: any; leagueName: string };
 const asArray = (value: any): any[] => Array.isArray(value) ? value : [];
 const asText = (value: any): string => {
   if (value == null) return "";
@@ -116,7 +115,7 @@ function FormBar({ name, value }: { name: string; value: any }) {
   </div>;
 }
 
-export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: TeamForm }) {
+export function FotmobMatchData({ match }: { match: Match }) {
   const [fotmobId, setFotmobId] = useState<string | null>(null);
   const [payload, setPayload] = useState<any>(null);
   const [leagueTablePayload, setLeagueTablePayload] = useState<any>(null);
@@ -243,13 +242,13 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
       {stats.length ? <div className="fotmob-stat-list">{stats.map((item: any, index: number) => <div className="fotmob-stat-row" key={item.key || item.title || index}>
         <span>{asText(item.values[0])}</span><div><small>{displayValue(first(item.title, item.name, item.key, "İstatistik"))}</small><div className="fotmob-stat-track"><i style={{ width: `${Math.max(0, Math.min(100, Number(item.values[0]) / Math.max(1, Number(item.values[0]) + Number(item.values[1])) * 100))}%` }} /></div></div><span>{asText(item.values[1])}</span>
       </div>)}</div> : <p className="match-overview-note">{general?.started ? "FotMob bu maç için takım istatistiği sağlamadı." : "Maç başlamadığı için maç içi takım istatistikleri henüz oluşmadı."}</p>}
-      {teamForm ? <div className="match-team-form">
-        <div className="card-heading"><span>TAKIM FORMU</span><small>{teamForm.leagueName || "Son 5 maç"}</small></div>
+      <div className="match-team-form">
+        <div className="card-heading"><span>TAKIM FORMU</span><small>{asText(first(general?.leagueName, "FotMob · Son 5 maç"))}</small></div>
         <div className="match-form-grid">
-          <FormBar name={teamForm.homeName} value={first(homeFotmobForm.length ? homeFotmobForm : undefined, findDeep(general?.homeTeam, ["form", "recentForm"]), findDeep(content, ["homeTeamForm", "homeForm"]), content?.form?.home, teamForm.home)} />
-          <FormBar name={teamForm.awayName} value={first(awayFotmobForm.length ? awayFotmobForm : undefined, findDeep(general?.awayTeam, ["form", "recentForm"]), findDeep(content, ["awayTeamForm", "awayForm"]), content?.form?.away, teamForm.away)} />
+          <FormBar name={match.homeName || "Ev sahibi"} value={first(homeFotmobForm.length ? homeFotmobForm : undefined, findDeep(general?.homeTeam, ["form", "recentForm"]), findDeep(content, ["homeTeamForm", "homeForm"]), content?.form?.home)} />
+          <FormBar name={match.awayName || "Deplasman"} value={first(awayFotmobForm.length ? awayFotmobForm : undefined, findDeep(general?.awayTeam, ["form", "recentForm"]), findDeep(content, ["awayTeamForm", "awayForm"]), content?.form?.away)} />
         </div>
-      </div> : null}
+      </div>
     </section>
 
     <section className="info-card">
