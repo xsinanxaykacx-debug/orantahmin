@@ -4,6 +4,7 @@ import type { BulletinMatch } from "../types/match";
 type Match = BulletinMatch & { sourceRecords: BulletinMatch[] };
 type MapRow = { iddaaEventId?: string; state?: string; fotmobMatchId?: number | string };
 type FotmobPayload = { data?: any; error?: string };
+type TeamForm = { homeName: string; awayName: string; home: any; away: any; leagueName: string };
 const asArray = (value: any): any[] => Array.isArray(value) ? value : [];
 const asText = (value: any): string => {
   if (value == null) return "";
@@ -33,7 +34,23 @@ function findRows(value: any, keys: string[]): any[] {
 }
 function Score({ value }: { value: any }) { return <b>{value == null || value === "" ? "—" : asText(value)}</b>; }
 
-export function FotmobMatchData({ match }: { match: Match }) {
+function FormBar({ name, value }: { name: string; value: any }) {
+  const raw = Array.isArray(value)
+    ? value.map((item: any) => asText(first(item?.value, item?.result, item))).join("")
+    : asText(value);
+  const results = raw.toUpperCase().split("").filter((item: string) => "WDLGBMY".includes(item)).slice(-5);
+  const normalized = results.map((item: string) => item === "W" || item === "G" ? "G" : item === "D" || item === "B" ? "B" : "M");
+  const points = normalized.reduce((sum: number, item: string) => sum + (item === "G" ? 3 : item === "B" ? 1 : 0), 0);
+  return <div className="match-form-team">
+    <div className="match-form-team-head"><b>{name}</b><strong>{normalized.join("") || "Veri yok"}</strong></div>
+    {normalized.length ? <div className="match-form-bar" aria-label={`Son ${normalized.length} maç formu`}>
+      {normalized.map((item: string, index: number) => <i key={index} className={`form-segment form-${item.toLowerCase()}`} title={item === "G" ? "Galibiyet" : item === "B" ? "Beraberlik" : "Mağlubiyet"} />)}
+    </div> : <div className="match-form-empty">Form verisi yok</div>}
+    <small>{normalized.length ? `${points}/${normalized.length * 3} puan · Son ${normalized.length} maç` : "İddaa form verisi bulunamadı"}</small>
+  </div>;
+}
+
+export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: TeamForm }) {
   const [fotmobId, setFotmobId] = useState<string | null>(null);
   const [payload, setPayload] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -110,6 +127,13 @@ export function FotmobMatchData({ match }: { match: Match }) {
       {stats.length ? <div className="fotmob-stat-list">{stats.map((item: any, index: number) => <div className="fotmob-stat-row" key={item.key || item.title || index}>
         <span>{asText(item.stats[0])}</span><div><small>{item.title || item.key || "İstatistik"}</small><div className="fotmob-stat-track"><i style={{ width: `${Math.max(0, Math.min(100, Number(item.stats[0]) / Math.max(1, Number(item.stats[0]) + Number(item.stats[1])) * 100))}%` }} /></div></div><span>{asText(item.stats[1])}</span>
       </div>)}</div> : <p className="match-overview-note">Bu maç için FotMob takım istatistiği bulunmuyor.</p>}
+      {teamForm ? <div className="match-team-form">
+        <div className="card-heading"><span>TAKIM FORMU</span><small>{teamForm.leagueName || "Son 5 maç"}</small></div>
+        <div className="match-form-grid">
+          <FormBar name={teamForm.homeName} value={teamForm.home} />
+          <FormBar name={teamForm.awayName} value={teamForm.away} />
+        </div>
+      </div> : null}
     </section>
 
     <section className="info-card">
@@ -125,7 +149,13 @@ export function FotmobMatchData({ match }: { match: Match }) {
 
     <section className="info-card">
       <div className="card-heading"><span>İKİLİ REKABET</span><small>FotMob H2H</small></div>
-      {Object.keys(h2hSummary).length ? <div className="info-grid">{Object.entries(h2hSummary).slice(0, 6).map(([key, value]) => <div key={key}><span>{key.replace(/([A-Z])/g, " $1")}</span><strong>{typeof value === "object" ? JSON.stringify(value) : asText(value)}</strong></div>)}</div> : null}
+      {Object.keys(h2hSummary).length ? <div className="h2h-bars">{Object.entries(h2hSummary).slice(0, 3).map(([key, value], index) => {
+        const count = Number(typeof value === "object" ? first(value?.count, value?.value, value?.matches) : value);
+        const safeCount = Number.isFinite(count) ? count : 0;
+        const total = Object.values(h2hSummary).reduce((sum: number, item: any) => sum + (Number(typeof item === "object" ? first(item?.count, item?.value, item?.matches) : item) || 0), 0);
+        const label = key === "0" ? "Ev sahibi galibiyeti" : key === "1" ? "Beraberlik" : key === "2" ? "Deplasman galibiyeti" : key.replace(/([A-Z])/g, " $1");
+        return <div className="h2h-bar-row" key={key}><div><span>{label}</span><b>{safeCount}</b></div><div className="h2h-bar-track"><i className={`h2h-bar-fill h2h-fill-${index}`} style={{ width: `${total ? safeCount / total * 100 : 0}%` }} /></div></div>;
+      })}</div> : null}
       {h2hRows.length ? <div className="match-overview-results">{h2hRows.slice(0, 10).map((row: any, index: number) => {
         const home = first(row?.home?.name, row?.homeTeam?.name, row?.homeName, row?.home, "Ev sahibi");
         const away = first(row?.away?.name, row?.awayTeam?.name, row?.awayName, row?.away, "Deplasman");
