@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { OddsService } from "./services/iddaaOddsService";
-import type { BulletinDocument, BulletinMatch, MatchDetailTab } from "./types/match";
-import { dedupeByMatchId, uniqueOdds } from "./utils/bulletinUtils";
+import type { BulletinDocument, BulletinMatch, MatchDetailTab, MatchFields } from "./types/match";
+import { dedupeByMatchId, isValidOdds, uniqueOdds } from "./utils/bulletinUtils";
 import "./index.css";
 import { IddaaLineupPanel } from "./components/IddaaLineupPanel";
 import { IddaaLeagueHub } from "./components/IddaaLeagueHub";
@@ -33,6 +33,9 @@ function TeamCrest({ name, large = false }: { name: string; large?: boolean }) {
 function safeTeamName(value: string | null | undefined): string {
   return value?.trim() || "Takım bilgisi yok";
 }
+function safeOdds(value: unknown): string {
+  return isValidOdds(value) ? value.toFixed(2).replace(".", ",") : "—";
+}
 function dateTimeKey(match: DisplayMatch): string {
   const [day = "", month = "", year = ""] = (match.date || "").split(".");
   return `${year}-${month}-${day}T${match.time || "00:00"}`;
@@ -52,6 +55,9 @@ function formatDate(value: string): string {
   if (!value) return "Tarih bilgisi yok";
   const [day, month, year] = value.split(".");
   return day && month && year ? `${day} ${month} ${year}` : value;
+}
+function getOdds(match: DisplayMatch, field: keyof MatchFields): number[] {
+  return uniqueOdds(match.sourceRecords.map(record => record.fields?.[field]));
 }
 function isLiveMatch(status: number): boolean { return status > 0 && status < 4; }
 function isFinishedMatch(status: number): boolean { return status >= 4; }
@@ -110,6 +116,36 @@ const MatchRow = memo(function MatchRow({
     </button>
   );
 });
+
+type IddaaMarket = {
+  name: string;
+  code: string;
+  outcomes: Array<{ name: string; odd: number | null }>;
+};
+
+function EmptyData({ title, description }: { title: string; description: string }) {
+  return <div className="data-empty"><span className="empty-symbol">⌁</span><strong>{title}</strong><p>{description}</p></div>;
+}
+
+function Overview({ match }: { match: DisplayMatch }) {
+  const homeScore = match.fields.scoreHome;
+  const awayScore = match.fields.scoreAway;
+  const hasScore = homeScore !== null && homeScore !== undefined && awayScore !== null && awayScore !== undefined && String(homeScore) !== "" && String(awayScore) !== "";
+  return <div className="detail-content">
+    <MatchOverviewData match={match} />
+    <section className="info-card">
+      <div className="card-heading"><span>MAÇ BİLGİSİ</span><small>İddaa bülteni</small></div>
+      <div className="info-grid">
+        <div><span>Lig</span><strong>{String(match.fields.competitionName || match.fields.leagueCode || "—")}</strong></div>
+        <div><span>Tarih / Saat</span><strong>{match.date || "—"} · {match.time || "—"}</strong></div>
+        <div><span>Durum</span><strong>{statusLabel(match.status)}</strong></div>
+        <div><span>Skor</span><strong>{hasScore ? `${homeScore} – ${awayScore}` : "—"}</strong></div>
+        <div><span>Hakem</span><strong>{String(match.fields.referee || "Veri yok")}</strong></div>
+        <div><span>Hava durumu</span><strong>{String(match.fields.weather || "Veri yok")}</strong></div>
+      </div>
+    </section>
+  </div>;
+}
 
 function IddaaMarketCard({ market, result }: { market: IddaaMarket; result: MatchResult | null }) {
   const available = market.outcomes.some(outcome => outcome.odd !== null);
