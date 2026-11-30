@@ -171,6 +171,9 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
   const weatherText = weatherRaw && typeof weatherRaw === "object"
     ? [first(weatherRaw.temperature, weatherRaw.temp), first(weatherRaw.description, weatherRaw.condition, weatherRaw.text)].map(displayValue).filter(Boolean).join(" · ")
     : displayValue(weatherRaw);
+  const refereeText = [displayValue(first(refereeRaw?.text, refereeRaw?.name, refereeRaw)), displayValue(refereeRaw?.country)].filter(Boolean).join(" · ");
+  const roundRaw = displayValue(first(general?.leagueRoundName, general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"]), findLabeledValue(payload, ["Round", "Matchday", "Week", "Hafta"])));
+  const roundText = roundRaw ? (/hafta|round|matchday/i.test(roundRaw) ? roundRaw : roundRaw + ". Hafta") : "";
 
   const homeId = String(general?.homeTeam?.id || "");
   const awayId = String(general?.awayTeam?.id || "");
@@ -206,9 +209,9 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
     <section className="info-card">
       <div className="card-heading"><span>MAÇ BİLGİLERİ VE İSTATİSTİKLER</span><small>FotMob {fotmobId ? `· ${fotmobId}` : ""}</small></div>
       <div className="info-grid">
-        <div><span>Organizasyon / Hafta</span><strong>{[displayValue(first(general?.leagueName, findDeep(payload, ["leagueName", "tournamentName"]), findLabeledValue(payload, ["Competition", "League", "Turnuva", "Lig"]))), first(general?.leagueRoundName, general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"]), findLabeledValue(payload, ["Round", "Matchday", "Week", "Hafta"])) ? `${displayValue(first(general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"])))}. Hafta` : ""].filter(Boolean).join(" · ") || "Veri yok"}</strong></div>
+        <div><span>Organizasyon / Hafta</span><strong>{[displayValue(first(general?.leagueName, findDeep(payload, ["leagueName", "tournamentName"]), findLabeledValue(payload, ["Competition", "League", "Turnuva", "Lig"]))), roundText].filter(Boolean).join(" · ") || "Veri yok"}</strong></div>
         <div><span>Stadyum</span><strong>{venue || "Veri yok"}</strong></div>
-        <div><span>Hakem</span><strong>{referee || "Veri yok"}</strong></div>
+        <div><span>Hakem</span><strong>{refereeText || referee || "Veri yok"}</strong></div>
         <div><span>Hava durumu</span><strong>{weatherText || "Veri yok"}</strong></div>
       </div>
       {stats.length ? <div className="fotmob-stat-list">{stats.map((item: any, index: number) => <div className="fotmob-stat-row" key={item.key || item.title || index}>
