@@ -118,14 +118,12 @@ function FormBar({ name, value }: { name: string; value: any }) {
 export function FotmobMatchData({ match }: { match: Match }) {
   const [fotmobId, setFotmobId] = useState<string | null>(null);
   const [payload, setPayload] = useState<any>(null);
-  const [leagueTablePayload, setLeagueTablePayload] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [tableMode, setTableMode] = useState<"all" | "home" | "away">("all");
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setError(""); setPayload(null); setFotmobId(null); setLeagueTablePayload(null);
+    setLoading(true); setError(""); setPayload(null); setFotmobId(null);
     fetch("/data/fotmob-event-map.json", { cache: "no-store", signal: controller.signal })
       .then(response => response.ok ? response.json() : Promise.reject(new Error("FotMob eşleştirme dosyası okunamadı.")))
       .then(map => {
@@ -134,23 +132,6 @@ export function FotmobMatchData({ match }: { match: Match }) {
         );
         if (!row?.fotmobMatchId) throw new Error("Bu maç için doğrulanmış FotMob eşleşmesi bulunamadı.");
         if (!controller.signal.aborted) setFotmobId(String(row.fotmobMatchId));
-        const mappedLeagueId = Number(row.fotmobLeagueId);
-        const leagueId = Number.isInteger(mappedLeagueId) && mappedLeagueId > 0
-          ? mappedLeagueId
-          : norm(row.league || "").includes("superlig") ? 71 : 0;
-        if (leagueId) {
-          fetch(`/api/fotmob-league-detail?leagueId=${leagueId}&matchId=${encodeURIComponent(String(row.fotmobMatchId))}`, {
-            cache: "no-store", signal: controller.signal
-          }).then(async response => {
-            const raw = await response.text();
-            let body: any;
-            try { body = JSON.parse(raw); } catch { throw new Error("FotMob puan durumu yanıtı geçersiz."); }
-            if (!response.ok) throw new Error(body.error || `FotMob puan durumu alınamadı (HTTP ${response.status}).`);
-            if (!controller.signal.aborted) setLeagueTablePayload(body);
-          }).catch(reason => {
-            if (!controller.signal.aborted && reason?.name !== "AbortError") setError(reason instanceof Error ? reason.message : "FotMob puan durumu alınamadı.");
-          });
-        }
         return fetch(`/api/fotmob-match-details?matchId=${encodeURIComponent(String(row.fotmobMatchId))}`, {
           cache: "no-store", signal: controller.signal
         });
@@ -180,8 +161,6 @@ export function FotmobMatchData({ match }: { match: Match }) {
   const content = payload?.content || {};
   const statsSource = first(content?.stats?.Periods?.All?.stats, content?.stats, content?.matchFacts?.stats, payload?.stats);
   const stats = useMemo(() => flattenStats(statsSource).slice(0, 16), [statsSource]);
-  const tableRoot = leagueTablePayload?.tableGroups?.[0]?.table || {};
-  const tableRows = asArray(tableRoot?.[tableMode]);
   const h2h = content?.h2h || {};
   const h2hRows = findRows(h2h, ["matches", "events", "fixtures", "games"]);
   const facts = content?.matchFacts || {};
@@ -222,12 +201,6 @@ export function FotmobMatchData({ match }: { match: Match }) {
     const count = Number(item ? first(item.count, item.value, item.matches) : value);
     return Number.isFinite(count) ? count : 0;
   };
-  const teamRows = tableRows.filter((row: any) => {
-    const id = String(row?.id ?? row?.teamId ?? "");
-    const name = norm(first(row?.name, row?.team?.name, row?.shortName));
-    return id === homeId || id === awayId || name === norm(match.homeName) || name === norm(match.awayName);
-  });
-
   if (loading) return <section className="info-card"><div className="card-heading"><span>FOTMOB MAÇ VERİLERİ</span><small>Yükleniyor</small></div><p className="match-overview-note">Maç istatistikleri, tablo ve ikili rekabet verileri alınıyor…</p></section>;
 
   return <div className="fotmob-match-data">
@@ -266,17 +239,6 @@ export function FotmobMatchData({ match }: { match: Match }) {
         const awayScore = first(row?.awayScore, row?.away?.score, row?.score?.away, row?.score?.[1]);
         return <div key={row.id || index}><small>{dateText(first(row?.status?.utcTime, row?.utcTime, row?.date))}</small><span>{asText(home)} – {asText(away)}</span><Score value={homeScore == null || awayScore == null ? "—" : `${homeScore} : ${awayScore}`} /></div>;
       })}</div> : <p className="match-overview-note">{error || "FotMob bu karşılaşma için H2H listesi döndürmedi."}</p>}
-    </section>
-
-    <section className="info-card">
-      <div className="card-heading"><span>PUAN DURUMU</span><small>{asText(first(leagueTablePayload?.details?.name, general?.leagueName, "FotMob lig tablosu"))}</small></div>
-      <div className="iddaa-subtabs match-overview-modes">
-        {(["all", "home", "away"] as const).map((mode, index) => <button type="button" key={mode} className={tableMode === mode ? "active" : ""} onClick={() => setTableMode(mode)}>{["Genel", "İç saha", "Deplasman"][index]}</button>)}
-      </div>
-      {tableRows.length ? <div className="league-table-scroll"><table className="league-table iddaa-standings-table"><thead><tr><th>#</th><th>Takım</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG:YG</th><th>Av</th><th>P</th></tr></thead><tbody>{tableRows.map((row: any, index: number) => <tr key={row.id || row.name || index}>
-        <td>{asText(first(row.idx, row.position, index + 1))}</td><td>{asText(first(row.name, row.shortName, row.team?.name, "—"))}</td><td>{asText(first(row.played, row.matches, "—"))}</td><td>{asText(first(row.wins, row.won, "—"))}</td><td>{asText(first(row.draws, row.drawn, "—"))}</td><td>{asText(first(row.losses, row.lost, "—"))}</td><td>{asText(first(row.scoresStr, "—"))}</td><td>{asText(first(row.goalConDiff, row.goalDifference, "—"))}</td><td><b>{asText(first(row.pts, row.points, "—"))}</b></td>
-      </tr>)}</tbody></table></div> : <p className="match-overview-note">{leagueTablePayload?.error || (leagueTablePayload ? "FotMob bu lig için puan tablosu döndürmedi." : "FotMob puan durumu yükleniyor veya henüz alınamadı.")}</p>}
-      {!teamRows.length && tableRows.length > 0 ? <p className="match-overview-note">Takımların tablo satırları eşleşmedi; tam tablo gösteriliyor.</p> : null}
     </section>
 
     {error ? <p className="match-overview-note">{error}</p> : null}
