@@ -48,7 +48,8 @@ export default async function handler(req: Req, res: Res) {
         return res.status(502).json({ error: `${tableError} Lig verisi yedek isteği de başarısız (HTTP ${fallback.status}).` });
       }
     }
-    const tableSource = Array.isArray(data?.table) ? data.table
+    const tableSource = Array.isArray(data) ? data
+      : Array.isArray(data?.table) ? data.table
       : Array.isArray(data?.data) ? data.data
       : data?.data?.table ? [data.data]
       : data?.table?.all ? [{ data: { table: data.table, leagueName: data.leagueName } }]
