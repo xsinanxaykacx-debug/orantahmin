@@ -10,7 +10,7 @@ import { IDDAA_LEAGUES } from "./lib/iddaaLeagues";
 
 type MatchLiveState = { status: number; homeScore: string | null; awayScore: string | null; minute: string | null };
 type DisplayMatch = BulletinMatch & { sourceRecords: BulletinMatch[]; liveMinute?: string | null };
-type StatusFilter = "all" | "live";
+type StatusFilter = "all" | "live" | "finished";
 type MarketSelection = { label: string; field: keyof MatchFields };
 type MarketDefinition = { key: string; title: string; selections: MarketSelection[] };
 type NavItem = { id: "matches" | "leagues" | "statistics" | "settings"; label: string; icon: string };
@@ -321,7 +321,7 @@ function App() {
   const leagueDirectory = IDDAA_LEAGUES;
   const [selectedLeagueId, setSelectedLeagueId] = useState<number | null>(52);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [selectedDate, setSelectedDate] = useState("all");
+  const [selectedDate, setSelectedDate] = useState(todayIstanbulKey());
   const [selectedLeagues, setSelectedLeagues] = useState<string[]>([]);
   const [leagueFilterOpen, setLeagueFilterOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -443,14 +443,10 @@ function App() {
   });
 
   const allMatchesForFilters = displayMatches;
-  const dateOptions = useMemo(
-    () => [...new Set(displayMatches.map(matchDateKey).filter(Boolean))].sort(),
-    [displayMatches]
-  );
   const availableLeagues = useMemo(() => {
     const counts = new Map<string, number>();
     for (const match of allMatchesForFilters) {
-      if (selectedDate !== "all" && matchDateKey(match) !== selectedDate) continue;
+      if (matchDateKey(match) !== selectedDate) continue;
       const league = match.fields.leagueCode?.trim() || "Lig kodu bulunmuyor";
       counts.set(league, (counts.get(league) || 0) + 1);
     }
@@ -463,25 +459,32 @@ function App() {
   }, [availableLeagues]);
 
   const applyMatchFilters = (rows: DisplayMatch[]) => rows.filter(match => {
-    if (selectedDate !== "all" && matchDateKey(match) !== selectedDate) return false;
+    if (matchDateKey(match) !== selectedDate) return false;
     const league = match.fields.leagueCode?.trim() || "Lig kodu bulunmuyor";
     if (selectedLeagues.length && !selectedLeagues.includes(league)) return false;
     return true;
   });
-  const scopedMatches = useMemo(() => applyMatchFilters(displayMatches), [displayMatches, selectedDate, selectedLeagues]);
+  const scopedMatches = useMemo(
+    () => applyMatchFilters(displayMatches.filter(match => !isLiveMatch(match.status) && !isFinishedMatch(match.status))),
+    [displayMatches, selectedDate, selectedLeagues]
+  );
   const scopedLiveMatches = useMemo(
     () => applyMatchFilters(displayMatches.filter(match => isLiveMatch(match.status))),
     [displayMatches, selectedDate, selectedLeagues]
   );
+  const scopedFinishedMatches = useMemo(
+    () => applyMatchFilters(displayMatches.filter(match => isFinishedMatch(match.status))),
+    [displayMatches, selectedDate, selectedLeagues]
+  );
   const filteredMatches = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("tr-TR");
-    const source = statusFilter === "live" ? scopedLiveMatches : scopedMatches;
+    const source = statusFilter === "live" ? scopedLiveMatches : statusFilter === "finished" ? scopedFinishedMatches : scopedMatches;
     return source.filter((match) => {
       if (!query) return true;
       return [match.homeName, match.awayName, match.fields.leagueCode, String(match.matchId)]
         .some((value) => String(value ?? "").toLocaleLowerCase("tr-TR").includes(query));
     }).sort((a, b) => dateTimeKey(a).localeCompare(dateTimeKey(b)));
-  }, [scopedMatches, scopedLiveMatches, statusFilter, search]);
+  }, [scopedMatches, scopedLiveMatches, scopedFinishedMatches, statusFilter, search]);
 
   const leagueGroups = useMemo(() => {
     const groups = new Map<string, DisplayMatch[]>();
@@ -510,6 +513,7 @@ function App() {
   );
 
   const liveCount = scopedLiveMatches.length;
+  const finishedCount = scopedFinishedMatches.length;
   const visibleCount = filteredMatches.length;
 
   useEffect(() => {
@@ -566,13 +570,11 @@ function App() {
             <div className="status-filters">
               <button className={statusFilter === "all" ? "active" : ""} onClick={() => setStatusFilter("all")}>Tümü <b>{scopedMatches.length}</b></button>
               <button className={statusFilter === "live" ? "active" : ""} onClick={() => setStatusFilter("live")}>Canlı <b>{liveCount}</b></button>
+              <button className={statusFilter === "finished" ? "active" : ""} onClick={() => setStatusFilter("finished")}>Biten <b>{finishedCount}</b></button>
             </div>
             <div className="match-filters">
-              <label className="match-filter-date"><span>TARİH</span>
-                <select value={selectedDate} onChange={event => setSelectedDate(event.target.value)}>
-                  <option value="all">Tüm tarihler ({displayMatches.length})</option>
-                  {dateOptions.map(date => <option key={date} value={date}>{dateOptionLabel(date)} ({allMatchesForFilters.filter(match => matchDateKey(match) === date).length})</option>)}
-                </select>
+              <label className="match-filter-date"><span>MAÇ TARİHİ</span>
+                <input type="date" value={selectedDate} min={todayKey} onChange={event => setSelectedDate(event.target.value || todayKey)} />
               </label>
               <div className="league-filter-wrap">
                 <span className="filter-label">LİG SEÇİMİ</span>
@@ -589,7 +591,7 @@ function App() {
             </div>
           </>}
           {activeNav !== "statistics" && <label className="match-search"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={activeNav === "leagues" ? "Lig veya ülke ara..." : "Takım, lig veya maç ara..."} /><kbd>/</kbd></label>}
-          <div className={`list-caption ${activeNav === "leagues" ? "league-list-caption" : ""}`}><span>{activeNav === "leagues" ? "Lig kataloğu" : activeNav === "statistics" ? "Sezon analiz merkezi" : `${visibleCount} karşılaşma`}</span><span>{activeNav === "leagues" ? `${leagueDirectory.length} doğrulanmış İddaa ligi` : activeNav === "statistics" ? "Lig ve takım performansı" : statusFilter === "live" ? liveCount + " canlı maç" : matches.length + " bülten maçı"}</span></div>
+          <div className={`list-caption ${activeNav === "leagues" ? "league-list-caption" : ""}`}><span>{activeNav === "leagues" ? "Lig kataloğu" : activeNav === "statistics" ? "Sezon analiz merkezi" : `${visibleCount} karşılaşma`}</span><span>{activeNav === "leagues" ? `${leagueDirectory.length} doğrulanmış İddaa ligi` : activeNav === "statistics" ? "Lig ve takım performansı" : statusFilter === "live" ? liveCount + " canlı maç" : statusFilter === "finished" ? finishedCount + " biten maç" : scopedMatches.length + " başlamamış maç"}</span></div>
         </div>
 
         {activeNav === "statistics" ? <div className="statistics-nav-options">
