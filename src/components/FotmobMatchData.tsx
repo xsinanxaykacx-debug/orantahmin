@@ -321,7 +321,7 @@ export function FotmobMatchData({ match }: { match: Match }) {
     <section className="info-card league-panel league-table-panel">
       <div className="card-heading"><span>PUAN DURUMU</span><small>iddaa.com · {displayValue(first(general?.leagueName, "Lig"))}</small></div>
       {standingsLoading ? <p className="match-overview-note">Lig puan durumu yükleniyor…</p>
-      : standings.length ? <div className="league-table-scroll"><table className="league-table iddaa-standings-table">
+      : standings.length ? <div className="league-table-scroll"><table className="league-table iddaa-standings-table fotmob-standings-table">
         <thead><tr><th>Poz</th><th>Takım</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG:YG</th><th>+/-</th><th>P</th></tr></thead>
         <tbody>{standings.map((row: any, index: number) => {
           const team = row?.team || row?.participant || row?.competitor || {};
@@ -333,7 +333,19 @@ export function FotmobMatchData({ match }: { match: Match }) {
           const [gf, ga] = readStandingsGoals(row, "total");
           const gd = readStandingsStat(row, "total", ["goalsdiff", "goaldifference", "goal_diff"], "+/-");
           const points = readStandingsStat(row, "total", ["points", "pts"], "P");
-          return <tr key={String(team?.id || row?.teamid || teamName)}><td>{readStandingsPosition(row, index + 1)}</td><td>{teamName}</td><td>{asText(played) || "—"}</td><td>{asText(won) || "—"}</td><td>{asText(drawn) || "—"}</td><td>{asText(lost) || "—"}</td><td>{gf == null && ga == null ? "—" : asText(gf) + ":" + asText(ga)}</td><td>{gd == null ? "—" : (Number(gd) > 0 ? "+" : "") + String(gd)}</td><td><b>{asText(points) || "—"}</b></td></tr>;
+          const isFeatured = norm(teamName) === norm(match.homeName) || norm(teamName) === norm(match.awayName);
+          const position = Number(readStandingsPosition(row, index + 1));
+          return <tr key={String(team?.id || row?.teamid || teamName)} className={isFeatured ? "is-match-team" : ""}>
+            <td className={`standing-position ${position <= 4 ? "position-top" : position >= 16 ? "position-bottom" : ""}`}>{position}</td>
+            <td className="standing-team-name">{teamName}</td>
+            <td>{asText(played) || "—"}</td>
+            <td className="standing-win">{asText(won) || "—"}</td>
+            <td className="standing-draw">{asText(drawn) || "—"}</td>
+            <td className="standing-loss">{asText(lost) || "—"}</td>
+            <td className="standing-goals">{gf == null && ga == null ? "—" : asText(gf) + ":" + asText(ga)}</td>
+            <td className={gd == null ? "" : Number(gd) > 0 ? "standing-positive" : Number(gd) < 0 ? "standing-negative" : "standing-neutral"}>{gd == null ? "—" : (Number(gd) > 0 ? "+" : "") + String(gd)}</td>
+            <td className="standing-points"><b>{asText(points) || "—"}</b></td>
+          </tr>;
         })}</tbody>
       </table></div>
       : <p className="match-overview-note">{standingsError || "Puan durumu verisi bulunamadı."}</p>}
