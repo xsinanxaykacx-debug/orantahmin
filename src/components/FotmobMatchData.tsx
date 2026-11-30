@@ -270,7 +270,7 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
     </section>
 
     <section className="info-card">
-      <div className="card-heading"><span>PUAN DURUMU</span><small>{asText(general?.leagueName) || "FotMob lig tablosu"}</small></div>
+      <div className="card-heading"><span>PUAN DURUMU</span><small>{asText(first(leagueTablePayload?.details?.name, general?.leagueName, "FotMob lig tablosu"))}</small></div>
       <div className="iddaa-subtabs match-overview-modes">
         {(["all", "home", "away"] as const).map((mode, index) => <button type="button" key={mode} className={tableMode === mode ? "active" : ""} onClick={() => setTableMode(mode)}>{["Genel", "İç saha", "Deplasman"][index]}</button>)}
       </div>
