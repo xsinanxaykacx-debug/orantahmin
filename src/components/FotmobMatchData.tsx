@@ -168,7 +168,6 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
   const h2h = content?.h2h || {};
   const h2hRows = findRows(h2h, ["matches", "events", "fixtures", "games"]);
   const facts = content?.matchFacts || {};
-  const events = asArray(facts?.events?.events || facts?.events);
   const general = payload?.general || {};
   const infoBox = facts?.infoBox || {};
   const stadiumRaw = first(infoBox?.Stadium, infoBox?.stadium, findDeep(payload, ["Stadium", "venue"]), findLabeledValue(payload, ["Stadium", "Venue"]), general?.venue, payload?.header?.venue);
@@ -263,10 +262,6 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
       {!teamRows.length && tableRows.length > 0 ? <p className="match-overview-note">Takımların tablo satırları eşleşmedi; tam tablo gösteriliyor.</p> : null}
     </section>
 
-    <section className="info-card">
-      <div className="card-heading"><span>MAÇ OLAYLARI</span><small>Gol ve kartlar</small></div>
-      {events.length ? <div className="match-overview-results">{events.filter((event: any) => ["Goal", "Card", "YellowCard", "RedCard"].includes(String(event.type))).slice(0, 12).map((event: any, index: number) => <div key={event.eventId || index}><small>{asText(first(event.timeStr, event.time, "—"))}'</small><span>{asText(first(event.player?.name, event.nameStr, event.type, "Olay"))}{event.ownGoal ? " (K.K.)" : ""}</span><b>{event.type}</b></div>)}</div> : <p className="match-overview-note">Maç olayı verisi yok.</p>}
-    </section>
     {error ? <p className="match-overview-note">{error}</p> : null}
   </div>;
 }
