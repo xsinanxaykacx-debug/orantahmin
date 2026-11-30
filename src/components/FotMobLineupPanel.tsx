@@ -13,6 +13,7 @@ type MapRecord = {
 type Player = { id?: number | string; name: string; shirt?: string | number; position?: string; rating?: string | number; captain?: boolean };
 type Team = { id?: number | string; name: string; formation?: string; coach?: string; starters: Player[]; bench: Player[]; unavailable: Player[] };
 type ApiPayload = { data?: any; sections?: Record<string, boolean>; error?: string; matchId?: string; fetchedAt?: string };
+type IddaaLineupPayload = { source?: string; hasLineup?: boolean; lineupType?: string; lineupSource?: string | null; home?: any; away?: any; error?: string; fetchedAt?: string };
 
 const asArray = (value: any): any[] => Array.isArray(value) ? value : [];
 const first = (...values: any[]) => values.find(value => value !== undefined && value !== null && value !== "");
@@ -61,6 +62,25 @@ function splitLineups(payload: any): { home: Team | null; away: Team | null; typ
   return { home, away, type: String(first(raw?.lineupType, raw?.type, raw?.lineup_type, "Kadro durumu")) };
 }
 
+function splitIddaaLineups(payload: IddaaLineupPayload): { home: Team | null; away: Team | null; type: string } | null {
+  if (!payload?.hasLineup) return null;
+  const convert = (row: any): Team | null => {
+    if (!row || (!asArray(row.starters).length && !asArray(row.substitutes).length)) return null;
+    return {
+      id: undefined,
+      name: String(row.name || "Takım"),
+      formation: row.formation || undefined,
+      coach: undefined,
+      starters: asArray(row.starters).map(mapPlayer),
+      bench: asArray(row.substitutes).map(mapPlayer),
+      unavailable: []
+    };
+  };
+  const home = convert(payload.home);
+  const away = convert(payload.away);
+  return home || away ? { home, away, type: String(payload.lineupType || "Muhtemel 11") } : null;
+}
+
 function PlayerList({ players }: { players: Player[] }) {
   return <ol className="fotmob-player-list">{players.map((player, index) => (
     <li key={player.id ?? index}>
@@ -89,12 +109,13 @@ export function FotMobLineupPanel({ matchId }: { matchId: string | number }) {
   const [loading, setLoading] = useState(true);
   const [mapping, setMapping] = useState<MapRecord | null>(null);
   const [lineups, setLineups] = useState<{ home: Team | null; away: Team | null; type: string } | null>(null);
+  const [lineupSource, setLineupSource] = useState("");
   const [message, setMessage] = useState("");
   const [fetchedAt, setFetchedAt] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setMapping(null); setLineups(null); setMessage(""); setFetchedAt("");
+    setLoading(true); setMapping(null); setLineups(null); setLineupSource(""); setMessage(""); setFetchedAt("");
     (async () => {
       try {
         const mapResponse = await fetch("/data/fotmob-event-map.json", { cache: "no-store", signal: controller.signal });
@@ -105,15 +126,38 @@ export function FotMobLineupPanel({ matchId }: { matchId: string | number }) {
         );
         if (!record?.fotmobMatchId) throw new Error("Bu İddaa maçı için doğrulanmış FotMob eşleşmesi bulunamadı.");
         setMapping(record);
-        const response = await fetch(`/api/fotmob-match-details?matchId=${encodeURIComponent(String(record.fotmobMatchId))}`, {
-          cache: "no-store", signal: controller.signal
-        });
-        const body = await response.json() as ApiPayload;
-        if (!response.ok || !body.data) throw new Error(body.error || `FotMob maç verisi alınamadı (HTTP ${response.status}).`);
-        const parsed = splitLineups(body.data);
-        if (!parsed.home && !parsed.away) throw new Error("FotMob bu karşılaşma için henüz kadro veya muhtemel 11 yayınlamadı.");
-        setLineups(parsed);
-        setFetchedAt(body.fetchedAt || "");
+
+        // Önce İddaa'nın maç bazlı kadro servisini kontrol et.
+        let foundLineup = false;
+        try {
+          const iddaaResponse = await fetch(`/api/iddaa?resource=lineups&eventId=${encodeURIComponent(String(matchId))}`, {
+            cache: "no-store", signal: controller.signal
+          });
+          const iddaaBody = await iddaaResponse.json() as IddaaLineupPayload;
+          const iddaaParsed = iddaaResponse.ok ? splitIddaaLineups(iddaaBody) : null;
+          if (iddaaParsed) {
+            setLineups(iddaaParsed);
+            setLineupSource("iddaa.com");
+            setFetchedAt(iddaaBody.fetchedAt || "");
+            foundLineup = true;
+          }
+        } catch (iddaaError) {
+          if (controller.signal.aborted) throw iddaaError;
+        }
+
+        // İddaa'da kadro yoksa FotMob'a bak.
+        if (!foundLineup) {
+          const response = await fetch(`/api/fotmob-match-details?matchId=${encodeURIComponent(String(record.fotmobMatchId))}`, {
+            cache: "no-store", signal: controller.signal
+          });
+          const body = await response.json() as ApiPayload;
+          if (!response.ok || !body.data) throw new Error(body.error || `FotMob maç verisi alınamadı (HTTP ${response.status}).`);
+          const parsed = splitLineups(body.data);
+          if (!parsed.home && !parsed.away) throw new Error("İddaa.com ve FotMob kaynaklarında bu maç için yayınlanmış kadro veya muhtemel 11 bulunamadı.");
+          setLineups(parsed);
+          setLineupSource("FotMob");
+          setFetchedAt(body.fetchedAt || "");
+        }
       } catch (error) {
         if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : "FotMob kadrosu alınamadı.");
       } finally {
@@ -135,8 +179,9 @@ export function FotMobLineupPanel({ matchId }: { matchId: string | number }) {
   const confirmed = /standard|confirmed|official/i.test(lineups.type);
   return <div className="detail-content">
     <section className="info-card fotmob-panel">
-      <div className="card-heading"><span>FOTMOB KADROSU</span><small>{confirmed ? "Açıklanan kadro" : "Muhtemel / mevcut kadro"}</small></div>
+      <div className="card-heading"><span>{lineupSource.toUpperCase()} KADROSU</span><small>{confirmed ? "Açıklanan kadro" : "Muhtemel / mevcut kadro"}</small></div>
       <div className="fotmob-source-meta">
+        <span>Kaynak: {lineupSource || "FotMob"}</span>
         <span>FotMob ID: {mapping?.fotmobMatchId}</span>
         <span>Veri türü: {lineups.type}</span>
         {fetchedAt && <span>Alınma: {new Date(fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>}
@@ -145,7 +190,7 @@ export function FotMobLineupPanel({ matchId }: { matchId: string | number }) {
         <TeamColumn title="Ev sahibi" team={lineups.home}/>
         <TeamColumn title="Deplasman" team={lineups.away}/>
       </div>
-      <p className="fotmob-muted">Kadro ve muhtemel 11 yalnızca FotMob yanıtında bulunduğunda gösterilir; veri yoksa oyuncu veya diziliş üretilmez.</p>
+      <p className="fotmob-muted">Kadro ve muhtemel 11 yalnızca İddaa.com veya FotMob yanıtında bulunduğunda gösterilir; veri yoksa oyuncu veya diziliş üretilmez.</p>
     </section>
   </div>;
 }
