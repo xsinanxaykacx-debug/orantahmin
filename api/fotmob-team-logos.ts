@@ -12,7 +12,7 @@ export default async function handler(req: Req, res: Res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   const raw = Array.isArray(req.query.date) ? req.query.date[0] : req.query.date;
   const date = String(raw || "");
-  if (!/^\\d{8}$/.test(date)) return res.status(400).json({ error: "Geçersiz tarih." });
+  if (!/^\d{8}$/.test(date)) return res.status(400).json({ error: "Geçersiz tarih." });
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Cache-Control", "s-maxage=21600, stale-while-revalidate=86400");
   try {
