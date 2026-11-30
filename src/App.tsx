@@ -28,7 +28,7 @@ const detailTabs: { id: MatchDetailTab; label: string }[] = [
 ];
 const TEAM_BADGE_CACHE = new Map<string, Promise<string | null>>();
 function normalizeBadgeName(value: string): string {
-  return value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+  return value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
 }
 function findTeamBadge(name: string): Promise<string | null> {
