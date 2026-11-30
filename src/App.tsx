@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { OddsService } from "./services/iddaaOddsService";
-import type { BulletinDocument, BulletinMatch, MatchDetailTab, MatchFields } from "./types/match";
+import type { BulletinDocument, BulletinMatch, MatchDetailTab } from "./types/match";
 import { dedupeByMatchId, isValidOdds, uniqueOdds } from "./utils/bulletinUtils";
 import "./index.css";
 import { IddaaLineupPanel } from "./components/IddaaLineupPanel";
@@ -12,8 +12,6 @@ import { MatchOverviewData } from "./components/MatchOverviewData";
 type MatchLiveState = { status: number; homeScore: string | null; awayScore: string | null; minute: string | null };
 type DisplayMatch = BulletinMatch & { sourceRecords: BulletinMatch[]; liveMinute?: string | null };
 type StatusFilter = "all" | "live" | "finished";
-type MarketSelection = { label: string; field: keyof MatchFields };
-type MarketDefinition = { key: string; title: string; selections: MarketSelection[] };
 type NavItem = { id: "matches" | "leagues" | "statistics" | "settings"; label: string; icon: string };
 
 const navItems: NavItem[] = [
@@ -28,27 +26,12 @@ const detailTabs: { id: MatchDetailTab; label: string }[] = [
   { id: "squad", label: "Kadro" },
   { id: "ai", label: "AI Tahmin" }
 ];
-const markets: MarketDefinition[] = [
-  { key: "ms", title: "Maç Sonucu", selections: [{ label: "1", field: "ms1" }, { label: "X", field: "msX" }, { label: "2", field: "ms2" }] },
-  { key: "double-chance", title: "Çifte Şans", selections: [{ label: "1X", field: "doubleChance1X" }, { label: "12", field: "doubleChance12" }, { label: "X2", field: "doubleChanceX2" }] },
-  { key: "goals-25", title: "2,5 Gol", selections: [{ label: "Alt", field: "goals25Under" }, { label: "Üst", field: "goals25Over" }] },
-  { key: "half-time", title: "İlk Yarı Sonucu", selections: [{ label: "1", field: "halfTimeResult1" }, { label: "X", field: "halfTimeResultX" }, { label: "2", field: "halfTimeResult2" }] },
-  { key: "total-goals", title: "Toplam Gol", selections: [{ label: "0–1", field: "totalGoals01" }, { label: "2–3", field: "totalGoals23" }, { label: "4–6", field: "totalGoals46" }, { label: "7+", field: "totalGoals7Plus" }] },
-  { key: "btts", title: "Karşılıklı Gol", selections: [{ label: "Var", field: "bttsYes" }, { label: "Yok", field: "bttsNo" }] },
-  { key: "goals-15", title: "1,5 Gol", selections: [{ label: "Alt", field: "goals15Under" }, { label: "Üst", field: "goals15Over" }] },
-  { key: "goals-35", title: "3,5 Gol", selections: [{ label: "Alt", field: "goals35Under" }, { label: "Üst", field: "goals35Over" }] },
-  { key: "half-time-goals-15", title: "İY 1,5 Gol", selections: [{ label: "Alt", field: "halfTimeGoals15Under" }, { label: "Üst", field: "halfTimeGoals15Over" }] }
-];
-
 function TeamCrest({ name, large = false }: { name: string; large?: boolean }) {
   const className = large ? "detail-crest" : "team-crest";
   return <span className={className}>{name.trim().slice(0, 1).toLocaleUpperCase("tr-TR") || "?"}</span>;
 }
 function safeTeamName(value: string | null | undefined): string {
   return value?.trim() || "Takım bilgisi yok";
-}
-function safeOdds(value: unknown): string {
-  return isValidOdds(value) ? value.toFixed(2).replace(".", ",") : "—";
 }
 function dateTimeKey(match: DisplayMatch): string {
   const [day = "", month = "", year = ""] = (match.date || "").split(".");
@@ -69,9 +52,6 @@ function formatDate(value: string): string {
   if (!value) return "Tarih bilgisi yok";
   const [day, month, year] = value.split(".");
   return day && month && year ? `${day} ${month} ${year}` : value;
-}
-function getOdds(match: DisplayMatch, field: keyof MatchFields): number[] {
-  return uniqueOdds(match.sourceRecords.map((record) => record.fields?.[field]));
 }
 function isLiveMatch(status: number): boolean { return status > 0 && status < 4; }
 function isFinishedMatch(status: number): boolean { return status >= 4; }
@@ -130,59 +110,6 @@ const MatchRow = memo(function MatchRow({
     </button>
   );
 });
-
-function MarketCard({ market, match, result = null }: { market: MarketDefinition; match: DisplayMatch; result?: MatchResult | null }) {
-  const available = market.selections.some((selection) => getOdds(match, selection.field).length > 0);
-  return (
-    <section className={`market-card ${available ? "" : "is-empty"}`}>
-      <div className="market-card-title">{market.title}<span>{available ? "Kaynak oranı" : "Veri yok"}</span></div>
-      <div className="market-values">
-        {market.selections.map(({ label, field }) => {
-          const selectionOdds = getOdds(match, field);
-          const settlement = settleMarketOutcome(market.title, label, result);
-          return <div className={`market-value ${settlement === "won" ? "is-winner" : settlement === "lost" ? "is-loser" : result ? "is-unknown" : ""}`} key={field}>
-            <span>{label}</span>
-            <strong>{selectionOdds.map(safeOdds).join(" / ") || "—"}</strong>
-            {result && <em className="settlement-label">{selectionOdds.length === 0 ? "Oran yok" : settlement === "won" ? "Kazandı" : settlement === "lost" ? "Kaybetti" : "Sonuç verisi yok"}</em>}
-          </div>;
-        })}
-      </div>
-    </section>
-  );
-}
-
-function EmptyData({ title, description }: { title: string; description: string }) {
-  return <div className="data-empty"><span className="empty-symbol">⌁</span><strong>{title}</strong><p>{description}</p></div>;
-}
-
-function Overview({ match }: { match: DisplayMatch }) {
-  const homeScore = match.fields.scoreHome;
-  const awayScore = match.fields.scoreAway;
-  const hasScore = homeScore !== null && homeScore !== undefined && awayScore !== null && awayScore !== undefined &&
-    String(homeScore) !== "" && String(awayScore) !== "";
-  return (
-    <div className="detail-content">
-      <MatchOverviewData match={match} />
-      <section className="info-card">
-        <div className="card-heading"><span>MAÇ BİLGİSİ</span><small>İddaa bülteni</small></div>
-        <div className="info-grid">
-          <div><span>Lig</span><strong>{String(match.fields.competitionName || match.fields.leagueCode || "—")}</strong></div>
-          <div><span>Tarih / Saat</span><strong>{match.date || "—"} · {match.time || "—"}</strong></div>
-          <div><span>Durum</span><strong>{statusLabel(match.status)}</strong></div>
-          <div><span>Skor</span><strong>{hasScore ? `${homeScore} – ${awayScore}` : "—"}</strong></div>
-          <div><span>Hakem</span><strong>{String(match.fields.referee || "Veri yok")}</strong></div>
-          <div><span>Hava durumu</span><strong>{String(match.fields.weather || "Veri yok")}</strong></div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-type IddaaMarket = {
-  name: string;
-  code: string;
-  outcomes: Array<{ name: string; odd: number | null }>;
-};
 
 function IddaaMarketCard({ market, result }: { market: IddaaMarket; result: MatchResult | null }) {
   const available = market.outcomes.some(outcome => outcome.odd !== null);
