@@ -132,7 +132,6 @@ function Overview({ match }: { match: DisplayMatch }) {
   const awayScore = match.fields.scoreAway;
   const hasScore = homeScore !== null && homeScore !== undefined && awayScore !== null && awayScore !== undefined && String(homeScore) !== "" && String(awayScore) !== "";
   return <div className="detail-content">
-    <MatchOverviewData match={match} />
     <section className="info-card">
       <div className="card-heading"><span>MAÇ BİLGİSİ</span><small>İddaa bülteni</small></div>
       <div className="info-grid">
@@ -144,6 +143,7 @@ function Overview({ match }: { match: DisplayMatch }) {
         <div><span>Hava durumu</span><strong>{String(match.fields.weather || "Veri yok")}</strong></div>
       </div>
     </section>
+    <MatchOverviewData match={match} />
   </div>;
 }
 
