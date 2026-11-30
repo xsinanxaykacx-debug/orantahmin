@@ -102,7 +102,7 @@ function FormBar({ name, value }: { name: string; value: any }) {
     ? first(value.formString, value.form, value.last5, value.total, value.results, value.value, value)
     : value;
   const raw = Array.isArray(formValue)
-    ? formValue.map((item: any) => asText(first(item?.value, item?.result, item?.outcome, item))).join("")
+    ? formValue.map((item: any) => asText(first(item?.value, item?.resultString, item?.result, item?.outcome, item))).join("")
     : asText(formValue);
   const results = raw.toUpperCase().split("").filter((item: string) => "WDLGBMY".includes(item)).slice(-5);
   const normalized = results.map((item: string) => item === "W" || item === "G" ? "G" : item === "D" || item === "B" ? "B" : "M");
@@ -154,7 +154,7 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
   }, [match.matchId]);
 
   const content = payload?.content || {};
-  const statsSource = first(content?.stats, content?.matchFacts?.stats, payload?.stats);
+  const statsSource = first(content?.stats?.Periods?.All?.stats, content?.stats, content?.matchFacts?.stats, payload?.stats);
   const stats = useMemo(() => flattenStats(statsSource).slice(0, 16), [statsSource]);
   const tableRoot = content?.table?.data?.table || content?.table?.table || content?.table;
   const tableRows = asArray(tableRoot?.[tableMode] || tableRoot?.all || tableRoot?.table?.[tableMode]);
@@ -163,11 +163,11 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
   const facts = content?.matchFacts || {};
   const events = asArray(facts?.events?.events || facts?.events);
   const general = payload?.general || {};
-  const stadiumRaw = first(findDeep(payload, ["Stadium", "venue"]), findLabeledValue(payload, ["Stadium", "Venue"]), general?.venue, payload?.header?.venue);
-  const refereeRaw = first(findDeep(payload, ["Referee", "referee"]), findLabeledValue(payload, ["Referee"]), general?.referee, payload?.header?.referee);
+  const infoBox = facts?.infoBox || {};\n  const stadiumRaw = first(infoBox?.Stadium, infoBox?.stadium, findDeep(payload, ["Stadium", "venue"]), findLabeledValue(payload, ["Stadium", "Venue"]), general?.venue, payload?.header?.venue);
+  const refereeRaw = first(infoBox?.Referee, infoBox?.referee, findDeep(payload, ["Referee", "referee"]), findLabeledValue(payload, ["Referee"]), general?.referee, payload?.header?.referee);
   const venue = displayValue(stadiumRaw);
   const referee = displayValue(refereeRaw);
-  const weatherRaw = first(findDeep(content, ["weather"]), findDeep(payload, ["weather"]), findLabeledValue(payload, ["Weather", "Hava", "Temperature"]));
+  const weatherRaw = first(content?.weather, findDeep(content, ["weather"]), findDeep(payload, ["weather"]), findLabeledValue(payload, ["Weather", "Hava", "Temperature"]));
   const weatherText = weatherRaw && typeof weatherRaw === "object"
     ? [first(weatherRaw.temperature, weatherRaw.temp), first(weatherRaw.description, weatherRaw.condition, weatherRaw.text)].map(displayValue).filter(Boolean).join(" · ")
     : displayValue(weatherRaw);
@@ -192,7 +192,7 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
     <section className="info-card">
       <div className="card-heading"><span>MAÇ BİLGİLERİ VE İSTATİSTİKLER</span><small>FotMob {fotmobId ? `· ${fotmobId}` : ""}</small></div>
       <div className="info-grid">
-        <div><span>Organizasyon / Hafta</span><strong>{[displayValue(first(general?.leagueName, findDeep(payload, ["leagueName", "tournamentName"]), findLabeledValue(payload, ["Competition", "League", "Turnuva", "Lig"]))), first(general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"]), findLabeledValue(payload, ["Round", "Matchday", "Week", "Hafta"])) ? `${displayValue(first(general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"])))}. Hafta` : ""].filter(Boolean).join(" · ") || "Veri yok"}</strong></div>
+        <div><span>Organizasyon / Hafta</span><strong>{[displayValue(first(general?.leagueName, findDeep(payload, ["leagueName", "tournamentName"]), findLabeledValue(payload, ["Competition", "League", "Turnuva", "Lig"]))), first(general?.leagueRoundName, general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"]), findLabeledValue(payload, ["Round", "Matchday", "Week", "Hafta"])) ? `${displayValue(first(general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"])))}. Hafta` : ""].filter(Boolean).join(" · ") || "Veri yok"}</strong></div>
         <div><span>Stadyum</span><strong>{venue || "Veri yok"}</strong></div>
         <div><span>Hakem</span><strong>{referee || "Veri yok"}</strong></div>
         <div><span>Hava durumu</span><strong>{weatherText || "Veri yok"}</strong></div>
