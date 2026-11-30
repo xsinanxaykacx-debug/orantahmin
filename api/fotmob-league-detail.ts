@@ -40,7 +40,7 @@ export default async function handler(req: Req, res: Res) {
       });
       if (pageResponse.ok) {
         const html = await pageResponse.text();
-        const script = html.match(/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\\s\\S]*?)<\\/script>/i);
+        const script = html.match(/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
         if (script?.[1]) {
           try {
             const nextData = JSON.parse(script[1]);
