@@ -166,7 +166,7 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
   const infoBox = facts?.infoBox || {};
   const stadiumRaw = first(infoBox?.Stadium, infoBox?.stadium, findDeep(payload, ["Stadium", "venue"]), findLabeledValue(payload, ["Stadium", "Venue"]), general?.venue, payload?.header?.venue);
   const refereeRaw = first(infoBox?.Referee, infoBox?.referee, findDeep(payload, ["Referee", "referee"]), findLabeledValue(payload, ["Referee"]), general?.referee, payload?.header?.referee);
-  const venue = displayValue(stadiumRaw);
+  const venue = displayValue(stadiumRaw);\n  const venueDetails = [venue, findDeep(stadiumRaw, ["capacity"]) ? "Kapasite " + displayValue(findDeep(stadiumRaw, ["capacity"])) : "", findDeep(stadiumRaw, ["surface", "pitch"]) ? "Zemin " + displayValue(findDeep(stadiumRaw, ["surface", "pitch"])) : ""].filter(Boolean).join(" · ");
   const referee = displayValue(refereeRaw);
   const weatherRaw = first(content?.weather, findDeep(content, ["weather"]), findDeep(payload, ["weather"]), findLabeledValue(payload, ["Weather", "Hava", "Temperature"]));
   const weatherText = weatherRaw && typeof weatherRaw === "object"
@@ -211,13 +211,13 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
       <div className="card-heading"><span>MAÇ BİLGİLERİ VE İSTATİSTİKLER</span><small>FotMob {fotmobId ? `· ${fotmobId}` : ""}</small></div>
       <div className="info-grid">
         <div><span>Organizasyon / Hafta</span><strong>{[displayValue(first(general?.leagueName, findDeep(payload, ["leagueName", "tournamentName"]), findLabeledValue(payload, ["Competition", "League", "Turnuva", "Lig"]))), roundText].filter(Boolean).join(" · ") || "Veri yok"}</strong></div>
-        <div><span>Stadyum</span><strong>{venue || "Veri yok"}</strong></div>
+        <div><span>Stadyum</span><strong>{venueDetails || "Veri yok"}</strong></div>
         <div><span>Hakem</span><strong>{refereeText || referee || "Veri yok"}</strong></div>
         <div><span>Hava durumu</span><strong>{weatherText || "Veri yok"}</strong></div>
       </div>
       {stats.length ? <div className="fotmob-stat-list">{stats.map((item: any, index: number) => <div className="fotmob-stat-row" key={item.key || item.title || index}>
         <span>{asText(item.values[0])}</span><div><small>{displayValue(first(item.title, item.name, item.key, "İstatistik"))}</small><div className="fotmob-stat-track"><i style={{ width: `${Math.max(0, Math.min(100, Number(item.values[0]) / Math.max(1, Number(item.values[0]) + Number(item.values[1])) * 100))}%` }} /></div></div><span>{asText(item.values[1])}</span>
-      </div>)}</div> : <p className="match-overview-note">Bu maç için FotMob takım istatistiği bulunmuyor.</p>}
+      </div>)}</div> : <p className="match-overview-note">{general?.started ? "FotMob bu maç için takım istatistiği sağlamadı." : "Maç başlamadığı için maç içi takım istatistikleri henüz oluşmadı."}</p>}
       {teamForm ? <div className="match-team-form">
         <div className="card-heading"><span>TAKIM FORMU</span><small>{teamForm.leagueName || "Son 5 maç"}</small></div>
         <div className="match-form-grid">
