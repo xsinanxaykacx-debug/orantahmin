@@ -137,17 +137,6 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
     </section>
 
     <section className="info-card">
-      <div className="card-heading"><span>PUAN DURUMU</span><small>{asText(general?.leagueName) || "FotMob lig tablosu"}</small></div>
-      <div className="iddaa-subtabs match-overview-modes">
-        {(["all", "home", "away"] as const).map((mode, index) => <button type="button" key={mode} className={tableMode === mode ? "active" : ""} onClick={() => setTableMode(mode)}>{["Genel", "İç saha", "Deplasman"][index]}</button>)}
-      </div>
-      {tableRows.length ? <div className="league-table-scroll"><table className="league-table iddaa-standings-table"><thead><tr><th>#</th><th>Takım</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG:YG</th><th>Av</th><th>P</th></tr></thead><tbody>{tableRows.map((row: any, index: number) => <tr key={row.id || row.name || index}>
-        <td>{asText(first(row.idx, row.position, index + 1))}</td><td>{asText(first(row.name, row.shortName, row.team?.name, "—"))}</td><td>{asText(first(row.played, row.matches, "—"))}</td><td>{asText(first(row.wins, row.won, "—"))}</td><td>{asText(first(row.draws, row.drawn, "—"))}</td><td>{asText(first(row.losses, row.lost, "—"))}</td><td>{asText(first(row.scoresStr, "—"))}</td><td>{asText(first(row.goalConDiff, row.goalDifference, "—"))}</td><td><b>{asText(first(row.pts, row.points, "—"))}</b></td>
-      </tr>)}</tbody></table></div> : <p className="match-overview-note">FotMob bu maç için lig tablosu sağlamadı.</p>}
-      {!teamRows.length && tableRows.length > 0 ? <p className="match-overview-note">Takımların tablo satırları eşleşmedi; tam tablo gösteriliyor.</p> : null}
-    </section>
-
-    <section className="info-card">
       <div className="card-heading"><span>İKİLİ REKABET</span><small>FotMob H2H</small></div>
       {Object.keys(h2hSummary).length ? <div className="h2h-bars">{Object.entries(h2hSummary).slice(0, 3).map(([key, value], index) => {
         const count = Number(typeof value === "object" ? first(value?.count, value?.value, value?.matches) : value);
@@ -163,6 +152,17 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
         const awayScore = first(row?.awayScore, row?.away?.score, row?.score?.away, row?.score?.[1]);
         return <div key={row.id || index}><small>{dateText(first(row?.status?.utcTime, row?.utcTime, row?.date))}</small><span>{asText(home)} – {asText(away)}</span><Score value={homeScore == null || awayScore == null ? "—" : `${homeScore} : ${awayScore}`} /></div>;
       })}</div> : <p className="match-overview-note">{error || "FotMob bu karşılaşma için H2H listesi döndürmedi."}</p>}
+    </section>
+
+    <section className="info-card">
+      <div className="card-heading"><span>PUAN DURUMU</span><small>{asText(general?.leagueName) || "FotMob lig tablosu"}</small></div>
+      <div className="iddaa-subtabs match-overview-modes">
+        {(["all", "home", "away"] as const).map((mode, index) => <button type="button" key={mode} className={tableMode === mode ? "active" : ""} onClick={() => setTableMode(mode)}>{["Genel", "İç saha", "Deplasman"][index]}</button>)}
+      </div>
+      {tableRows.length ? <div className="league-table-scroll"><table className="league-table iddaa-standings-table"><thead><tr><th>#</th><th>Takım</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG:YG</th><th>Av</th><th>P</th></tr></thead><tbody>{tableRows.map((row: any, index: number) => <tr key={row.id || row.name || index}>
+        <td>{asText(first(row.idx, row.position, index + 1))}</td><td>{asText(first(row.name, row.shortName, row.team?.name, "—"))}</td><td>{asText(first(row.played, row.matches, "—"))}</td><td>{asText(first(row.wins, row.won, "—"))}</td><td>{asText(first(row.draws, row.drawn, "—"))}</td><td>{asText(first(row.losses, row.lost, "—"))}</td><td>{asText(first(row.scoresStr, "—"))}</td><td>{asText(first(row.goalConDiff, row.goalDifference, "—"))}</td><td><b>{asText(first(row.pts, row.points, "—"))}</b></td>
+      </tr>)}</tbody></table></div> : <p className="match-overview-note">FotMob bu maç için lig tablosu sağlamadı.</p>}
+      {!teamRows.length && tableRows.length > 0 ? <p className="match-overview-note">Takımların tablo satırları eşleşmedi; tam tablo gösteriliyor.</p> : null}
     </section>
 
     <section className="info-card">
