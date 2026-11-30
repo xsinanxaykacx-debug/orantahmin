@@ -64,13 +64,6 @@ function todayIstanbulKey(): string {
   const get = (type: string) => parts.find(part => part.type === type)?.value || "";
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
-function dateOptionLabel(dateKey: string): string {
-  const date = new Date(`${dateKey}T12:00:00+03:00`);
-  const label = new Intl.DateTimeFormat("tr-TR", {
-    timeZone: "Europe/Istanbul", day: "numeric", month: "long"
-  }).format(date);
-  return dateKey === todayIstanbulKey() ? `Bugün · ${label}` : label;
-}
 function formatDate(value: string): string {
   if (!value) return "Tarih bilgisi yok";
   const [day, month, year] = value.split(".");
