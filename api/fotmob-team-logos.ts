@@ -11,7 +11,7 @@ const HEADERS = {
 const cache = new Map<string, { expires: number; payload: unknown }>();
 function norm(value: unknown): string {
   return String(value || "").toLocaleLowerCase("tr-TR").normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, "");
+    .replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, "");
 }
 function addTeam(target: Map<number, { id: number; name: string; logo: string }>, team: any) {
   const id = Number(team?.id);
@@ -23,7 +23,7 @@ export default async function handler(req: Req, res: Res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   const raw = Array.isArray(req.query.date) ? req.query.date[0] : req.query.date;
   const date = String(raw || "");
-  if (!/^\\d{8}$/.test(date)) return res.status(400).json({ error: "Geçersiz tarih." });
+  if (!/^\d{8}$/.test(date)) return res.status(400).json({ error: "Geçersiz tarih." });
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Cache-Control", "s-maxage=21600, stale-while-revalidate=86400");
   const cached = cache.get(date);
