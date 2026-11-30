@@ -179,7 +179,7 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
 
   const homeId = String(general?.homeTeam?.id || "");
   const awayId = String(general?.awayTeam?.id || "");
-  const fotmobTeamForm = (teamId: string, teamName: string) => {
+  const fotmobTeamForm = (teamId: string, teamName: string | null | undefined) => {
     const rows = asArray(facts?.teamForm).flat().filter((item: any) => {
       const home = item?.home;
       const away = item?.away;
