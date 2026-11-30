@@ -124,8 +124,7 @@ export function FotMobLineupPanel({ matchId }: { matchId: string | number }) {
         const record = asArray(map?.matches).find((item: MapRecord) =>
           item.state === "matched" && String(item.iddaaEventId) === String(matchId) && item.fotmobMatchId
         );
-        if (!record?.fotmobMatchId) throw new Error("Bu İddaa maçı için doğrulanmış FotMob eşleşmesi bulunamadı.");
-        setMapping(record);
+        if (record?.fotmobMatchId) setMapping(record);
 
         // Önce İddaa'nın maç bazlı kadro servisini kontrol et.
         let foundLineup = false;
@@ -147,6 +146,7 @@ export function FotMobLineupPanel({ matchId }: { matchId: string | number }) {
 
         // İddaa'da kadro yoksa FotMob'a bak.
         if (!foundLineup) {
+          if (!record?.fotmobMatchId) throw new Error("İddaa.com'da kadro bulunamadı; FotMob maç eşleşmesi de mevcut değil.");
           const response = await fetch(`/api/fotmob-match-details?matchId=${encodeURIComponent(String(record.fotmobMatchId))}`, {
             cache: "no-store", signal: controller.signal
           });
