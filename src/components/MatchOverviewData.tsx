@@ -10,15 +10,6 @@ const pick = (...values: any[]) => values.find(value => value !== undefined && v
 const str = (value: any) => typeof value === "string" || typeof value === "number" ? String(value) : "";
 const norm = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
 
-function FormDots({ value }: { value: any }) {
-  const raw = arr(value).length ? arr(value).map((item: any) => str(pick(item?.value, item?.result, item))).join("") : str(value);
-  const items = raw.toUpperCase().split("").filter(item => "WDLGBMY".includes(item)).slice(-5);
-  return <span className="match-overview-form">{items.map((item, index) => {
-    const result = item === "W" || item === "G" ? "G" : item === "D" || item === "B" ? "B" : "M";
-    return <i key={index} className={`league-form-${result.toLowerCase()}`}>{result}</i>;
-  })}{!items.length ? "—" : null}</span>;
-}
-
 export function MatchOverviewData({ match }: { match: Match }) {
   const league = useMemo(() => {
     const id = Number(pick(match.fields.competitionId, match.fields.tournamentId, match.fields.groupId));
@@ -53,14 +44,12 @@ export function MatchOverviewData({ match }: { match: Match }) {
   };
 
   return <div className="match-overview-data">
-    <section className="info-card">
-      <div className="card-heading"><span>TAKIM FORMU</span><small>{league?.name || "Lig form verisi"}</small></div>
-      <div className="match-overview-forms">
-        <div><b>{match.homeName || "Ev sahibi"}</b><FormDots value={findForm(match.homeName || "")} /></div>
-        <div><b>{match.awayName || "Deplasman"}</b><FormDots value={findForm(match.awayName || "")} /></div>
-      </div>
-      {!league ? <p className="match-overview-note">Bu maç için İddaa lig formu eşleştirilemedi.</p> : null}
-    </section>
-    <FotmobMatchData match={match} />
+    <FotmobMatchData match={match} teamForm={{
+      homeName: match.homeName || "Ev sahibi",
+      awayName: match.awayName || "Deplasman",
+      home: findForm(match.homeName || ""),
+      away: findForm(match.awayName || ""),
+      leagueName: league?.name || "Lig formu"
+    }} />
   </div>;
 }
