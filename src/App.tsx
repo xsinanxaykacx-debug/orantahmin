@@ -26,9 +26,56 @@ const detailTabs: { id: MatchDetailTab; label: string }[] = [
   { id: "squad", label: "Kadro" },
   { id: "ai", label: "AI Tahmin" }
 ];
-function TeamCrest({ name, large = false }: { name: string; large?: boolean }) {
+const TEAM_BADGE_CACHE = new Map<string, Promise<string | null>>();
+function normalizeBadgeName(value: string): string {
+  return value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
+}
+function findTeamBadge(name: string): Promise<string | null> {
+  const key = normalizeBadgeName(name);
+  if (!key) return Promise.resolve(null);
+  const cached = TEAM_BADGE_CACHE.get(key);
+  if (cached) return cached;
+  const request = fetch("https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=" + encodeURIComponent(name))
+    .then(async response => {
+      if (!response.ok) return null;
+      const body = await response.json();
+      const rows = Array.isArray(body?.teams) ? body.teams : [];
+      const exact = rows.find((team: any) =>
+        [team?.strTeam, ...(String(team?.strTeamAlternate || "").split(","))]
+          .some((alias: string) => normalizeBadgeName(String(alias || "")) === key)
+      );
+      return typeof exact?.strBadge === "string" ? exact.strBadge : null;
+    }).catch(() => null);
+  TEAM_BADGE_CACHE.set(key, request);
+  return request;
+}
+function TeamCrest({ name, large = false, logo }: { name: string; large?: boolean; logo?: unknown }) {
   const className = large ? "detail-crest" : "team-crest";
-  return <span className={className}>{name.trim().slice(0, 1).toLocaleUpperCase("tr-TR") || "?"}</span>;
+  const directLogo = typeof logo === "string" && /^https?:\\/\\//i.test(logo) ? logo : null;
+  const [resolvedLogo, setResolvedLogo] = useState<string | null>(directLogo);
+  useEffect(() => {
+    let active = true;
+    setResolvedLogo(directLogo);
+    if (!directLogo && name.trim()) {
+      findTeamBadge(name).then(value => { if (active) setResolvedLogo(value); });
+    }
+    return () => { active = false; };
+  }, [name, directLogo]);
+  return <span className={className}>
+    <span>{name.trim().slice(0, 1).toLocaleUpperCase("tr-TR") || "?"}</span>
+    {resolvedLogo ? <img src={resolvedLogo} alt="" loading="lazy" onError={() => setResolvedLogo(null)} /> : null}
+  </span>;
+}
+function teamBadgeFromFields(fields: MatchFields, side: "home" | "away"): unknown {
+  const keys = side === "home"
+    ? ["homeLogo", "home_logo", "homeTeamLogo", "homeTeamImage", "team1Logo", "logoHome"]
+    : ["awayLogo", "away_logo", "awayTeamLogo", "awayTeamImage", "team2Logo", "logoAway"];
+  for (const key of keys) {
+    const value = fields[key];
+    if (typeof value === "string" && /^https?:\\/\\//i.test(value)) return value;
+  }
+  return null;
 }
 function safeTeamName(value: string | null | undefined): string {
   return value?.trim() || "Takım bilgisi yok";
@@ -102,8 +149,8 @@ const MatchRow = memo(function MatchRow({
       </div>
       <div className="match-row-content">
         <div className="teams-stack">
-          <div className="team-line"><TeamCrest name={match.homeName || ""} /><strong>{safeTeamName(match.homeName)}</strong></div>
-          <div className="team-line"><TeamCrest name={match.awayName || ""} /><strong>{safeTeamName(match.awayName)}</strong></div>
+          <div className="team-line"><TeamCrest name={match.homeName || ""} logo={teamBadgeFromFields(match.fields, "home")} /><strong>{safeTeamName(match.homeName)}</strong></div>
+          <div className="team-line"><TeamCrest name={match.awayName || ""} logo={teamBadgeFromFields(match.fields, "away")} /><strong>{safeTeamName(match.awayName)}</strong></div>
         </div>
         <span className="match-row-score">{hasScore ? `${homeScore} – ${awayScore}` : "—"}</span>
         <div className="row-odds">
@@ -233,9 +280,9 @@ function MatchDetail({ match, tab, onTabChange }: {
       <header className="detail-header">
         <div className="detail-meta"><span>{formatDate(match.date)} · {match.time || "Saat yok"}</span><b>{match.fields.leagueCode || "Lig kodu bulunmuyor"}</b></div>
         <div className="versus-header">
-          <div className="detail-team"><TeamCrest name={match.homeName || ""} large /><strong>{safeTeamName(match.homeName)}</strong><small>Ev sahibi</small></div>
+          <div className="detail-team"><TeamCrest name={match.homeName || ""} large logo={teamBadgeFromFields(match.fields, "home")} /><strong>{safeTeamName(match.homeName)}</strong><small>Ev sahibi</small></div>
           <div className="match-center"><span>{hasScore ? "MAÇ SKORU" : "BAŞLANGICA KALAN"}</span><strong>{hasScore ? `${homeScore} : ${awayScore}` : "— : —"}</strong><small>{statusLabel(match.status)}</small></div>
-          <div className="detail-team"><TeamCrest name={match.awayName || ""} large /><strong>{safeTeamName(match.awayName)}</strong><small>Deplasman</small></div>
+          <div className="detail-team"><TeamCrest name={match.awayName || ""} large logo={teamBadgeFromFields(match.fields, "away")} /><strong>{safeTeamName(match.awayName)}</strong><small>Deplasman</small></div>
         </div>
       </header>
       <nav className="detail-tabs" aria-label="Maç detay sekmeleri">
