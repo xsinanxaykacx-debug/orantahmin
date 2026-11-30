@@ -80,7 +80,7 @@ button { cursor: pointer; }
 .teams-stack { display: grid; gap: 8px; min-width: 0; }
 .team-line { min-width: 0; display: flex; align-items: flex-start; gap: 8px; }
 .team-line strong { min-width: 0; flex: 1 1 auto; color: #e1e7f1; font-size: 10px; font-weight: 600; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
-.team-crest, .detail-crest { flex: 0 0 auto; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid #3a465b; border-radius: 50%; background: #252d3d; color: #9ebff2; font-size: 9px; font-weight: 800; }
+.team-crest, .detail-crest { position: relative; overflow: hidden; flex: 0 0 auto; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid #3a465b; border-radius: 50%; background: #252d3d; color: #9ebff2; font-size: 9px; font-weight: 800; }\n.team-crest img, .detail-crest img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 2px; background: #fff; border-radius: 50%; }\n.detail-crest { width: 54px; height: 54px; font-size: 16px; }\n.detail-crest img { padding: 4px; }
 .row-odds { min-width: 0; display: grid; gap: 5px; padding-left: 8px; border-left: 1px solid #303747; }
 .odds-caption { color: #718097; font-size: 8px; text-align: center; }
 .row-odds > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
