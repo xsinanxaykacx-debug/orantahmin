@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { BulletinMatch } from "../types/match";
 
 type Match = BulletinMatch & { sourceRecords: BulletinMatch[] };
-type MapRow = { iddaaEventId?: string; state?: string; fotmobMatchId?: number | string };
+type MapRow = { iddaaEventId?: string; state?: string; fotmobMatchId?: number | string; fotmobLeagueId?: number | string; league?: string };
 type FotmobPayload = { data?: any; error?: string };
 type TeamForm = { homeName: string; awayName: string; home: any; away: any; leagueName: string };
 const asArray = (value: any): any[] => Array.isArray(value) ? value : [];
