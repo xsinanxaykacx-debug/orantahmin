@@ -179,18 +179,11 @@ export function FotMobLineupPanel({ matchId }: { matchId: string | number }) {
   const confirmed = /standard|confirmed|official/i.test(lineups.type);
   return <div className="detail-content">
     <section className="info-card fotmob-panel">
-      <div className="card-heading"><span>{lineupSource.toUpperCase()} KADROSU</span><small>{confirmed ? "Açıklanan kadro" : "Muhtemel / mevcut kadro"}</small></div>
-      <div className="fotmob-source-meta">
-        <span>Kaynak: {lineupSource || "FotMob"}</span>
-        <span>FotMob ID: {mapping?.fotmobMatchId}</span>
-        <span>Veri türü: {lineups.type}</span>
-        {fetchedAt && <span>Alınma: {new Date(fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>}
-      </div>
+      <div className="card-heading"><span>{lineups.type || "Muhtemel 11"}</span><small>{fetchedAt ? `Saat: ${new Date(fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}` : ""}</small></div>
       <div className="fotmob-lineup-grid">
         <TeamColumn title="Ev sahibi" team={lineups.home}/>
         <TeamColumn title="Deplasman" team={lineups.away}/>
       </div>
-      <p className="fotmob-muted">Kadro ve muhtemel 11 yalnızca İddaa.com veya FotMob yanıtında bulunduğunda gösterilir; veri yoksa oyuncu veya diziliş üretilmez.</p>
     </section>
   </div>;
 }
