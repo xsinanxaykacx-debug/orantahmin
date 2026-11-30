@@ -570,7 +570,7 @@ function App() {
             <div className="match-filters">
               <label className="match-filter-date"><span>TARİH</span>
                 <select value={selectedDate} onChange={event => setSelectedDate(event.target.value)}>
-                  <option value="all">Tüm tarihler ({matches.length})</option>
+                  <option value="all">Tüm tarihler ({displayMatches.length})</option>
                   {dateOptions.map(date => <option key={date} value={date}>{dateOptionLabel(date)} ({allMatchesForFilters.filter(match => matchDateKey(match) === date).length})</option>)}
                 </select>
               </label>
