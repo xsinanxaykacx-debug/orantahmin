@@ -23,8 +23,55 @@ export default async function handler(req: Req, res: Res) {
         dataLeagueId = Number(matchDetails?.general?.parentLeagueId || matchDetails?.general?.leagueId || dataLeagueId);
       }
     }
-    // Önce küçük lig tablosu akışını dene. Bazı FotMob edge noktalarında
-    // bu rota 401 döndüğünde, aynı tablonun data.fotmob.com dosya akışına geç.
+    // FotMob lig tablosunu artık doğrudan lig sayfasının SSR __NEXT_DATA__ verisinde sunuyor.
+    // /api/data/* uç noktaları 401 döndürebildiğinden önce robots.txt tarafından izin verilen
+    // HTML sayfasını oku; puan tablosu ve fikstür aynı pageProps içinde bulunur.
+    const leagueSlug = dataLeagueId === 71 ? "super-lig" : "";
+    if (leagueSlug) {
+      const pageResponse = await fetch(`https://www.fotmob.com/leagues/${dataLeagueId}/table/${leagueSlug}`, {
+        headers: {
+          Accept: "text/html,application/xhtml+xml",
+          "User-Agent": UA,
+          Referer: "https://www.fotmob.com/"
+        },
+        redirect: "follow",
+        signal: AbortSignal.timeout(20000)
+      });
+      if (pageResponse.ok) {
+        const html = await pageResponse.text();
+        const script = html.match(/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\\s\\S]*?)<\\/script>/i);
+        if (script?.[1]) {
+          try {
+            const nextData = JSON.parse(script[1]);
+            const pageProps = nextData?.props?.pageProps;
+            const pageTables = Array.isArray(pageProps?.table) ? pageProps.table : [];
+            const validTables = pageTables.flatMap((block: any) => {
+              const blockData = block?.data;
+              if (blockData?.table && typeof blockData.table === "object") return [{ data: blockData }];
+              if (Array.isArray(blockData?.tables)) {
+                return blockData.tables.map((table: any) => ({
+                  data: { table: table.table, tableName: table.leagueName || table.name, leagueName: table.leagueName || table.name }
+                }));
+              }
+              return [];
+            }).filter((group: any) => Array.isArray(group?.data?.table?.all));
+            if (pageProps?.details && validTables.length) {
+              data = {
+                details: pageProps.details,
+                table: validTables,
+                fixtures: pageProps.fixtures || {},
+                stats: pageProps.stats || {},
+                allAvailableSeasons: pageProps.allAvailableSeasons || []
+              };
+            }
+          } catch {
+            // Bozuk veya beklenmeyen SSR verisinde mevcut yedek akışa devam et.
+          }
+        }
+      }
+    }
+
+    // SSR sayfası tabloyu vermediyse eski uç noktaları yedek olarak dene.
     const requestJson = async (url: string) => {
       const response = await fetch(url, {
         headers: { Accept: "application/json", "User-Agent": UA, Referer: "https://www.fotmob.com/" },
@@ -36,10 +83,9 @@ export default async function handler(req: Req, res: Res) {
       }
       return { data: await response.json(), status: response.status };
     };
-    let data: any = null;
     const failures: string[] = [];
-    const compactTable = await requestJson(`https://www.fotmob.com/api/data/tltable?leagueId=${encodeURIComponent(String(dataLeagueId))}`);
-    data = compactTable.data;
+    const compactTable = data ? { data: null, status: 200 } : await requestJson(`https://www.fotmob.com/api/data/tltable?leagueId=${encodeURIComponent(String(dataLeagueId))}`);
+    if (!data) data = compactTable.data;
     if (!data) failures.push(`tltable HTTP ${compactTable.status}`);
 
     if (!data) {
