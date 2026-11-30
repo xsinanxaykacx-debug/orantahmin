@@ -174,6 +174,20 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
 
   const homeId = String(general?.homeTeam?.id || "");
   const awayId = String(general?.awayTeam?.id || "");
+  const fotmobTeamForm = (teamId: string, teamName: string) => {
+    const rows = asArray(facts?.teamForm).flat().filter((item: any) => {
+      const home = item?.home;
+      const away = item?.away;
+      const isHome = String(home?.id || "") === teamId && home?.isOurTeam === true;
+      const isAway = String(away?.id || "") === teamId && away?.isOurTeam === true;
+      const namedHome = norm(asText(home?.name)) === norm(teamName) && home?.isOurTeam === true;
+      const namedAway = norm(asText(away?.name)) === norm(teamName) && away?.isOurTeam === true;
+      return isHome || isAway || namedHome || namedAway;
+    });
+    return rows.map((item: any) => first(item?.resultString, item?.result)).filter((value: any) => value != null);
+  };
+  const homeFotmobForm = fotmobTeamForm(homeId, match.homeName);
+  const awayFotmobForm = fotmobTeamForm(awayId, match.awayName);
   const h2hSummary = h2h?.summary || h2h?.stats || {};
   const h2hCount = (value: any): number => {
     const item = value && typeof value === "object" ? value as Record<string, any> : null;
@@ -203,8 +217,8 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
       {teamForm ? <div className="match-team-form">
         <div className="card-heading"><span>TAKIM FORMU</span><small>{teamForm.leagueName || "Son 5 maç"}</small></div>
         <div className="match-form-grid">
-          <FormBar name={teamForm.homeName} value={first(findDeep(general?.homeTeam, ["form", "recentForm"]), findDeep(content, ["homeTeamForm", "homeForm"]), content?.form?.home, teamForm.home)} />
-          <FormBar name={teamForm.awayName} value={first(findDeep(general?.awayTeam, ["form", "recentForm"]), findDeep(content, ["awayTeamForm", "awayForm"]), content?.form?.away, teamForm.away)} />
+          <FormBar name={teamForm.homeName} value={first(homeFotmobForm.length ? homeFotmobForm : undefined, findDeep(general?.homeTeam, ["form", "recentForm"]), findDeep(content, ["homeTeamForm", "homeForm"]), content?.form?.home, teamForm.home)} />
+          <FormBar name={teamForm.awayName} value={first(awayFotmobForm.length ? awayFotmobForm : undefined, findDeep(general?.awayTeam, ["form", "recentForm"]), findDeep(content, ["awayTeamForm", "awayForm"]), content?.form?.away, teamForm.away)} />
         </div>
       </div> : null}
     </section>
