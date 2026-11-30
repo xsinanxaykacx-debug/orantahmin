@@ -61,7 +61,23 @@ function findTeamBadge(name: string, date: string): Promise<string | null> {
   const cacheKey = `${fotmobDateKey(date)}:${key}`;
   const cached = TEAM_BADGE_CACHE.get(cacheKey);
   if (cached) return cached;
-  const request = loadFotMobDateTeams(date).then(teams => teams.get(key) || null);
+  const request = loadFotMobDateTeams(date).then(teams => {
+    const exact = teams.get(key);
+    if (exact) return exact;
+    const cleanTokens = (value: string) => value.split(/[^a-z0-9]+/).filter(token => token && !["fc", "ffc", "cf", "sc", "ac", "afc", "club"].includes(token));
+    const wanted = cleanTokens(name.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/ı/g, "i"));
+    if (!wanted.length) return null;
+    let best: { logo: string; score: number } | null = null;
+    for (const [candidate, logo] of teams) {
+      const available = cleanTokens(candidate);
+      const matched = wanted.filter(token => available.some(other =>
+        token === other || (Math.min(token.length, other.length) >= 5 && (token.startsWith(other) || other.startsWith(token)))
+      )).length;
+      const score = matched / Math.max(wanted.length, available.length);
+      if (matched === wanted.length && score >= 0.5 && (!best || score > best.score)) best = { logo, score };
+    }
+    return best?.logo || null;
+  });
   TEAM_BADGE_CACHE.set(cacheKey, request);
   return request;
 }
