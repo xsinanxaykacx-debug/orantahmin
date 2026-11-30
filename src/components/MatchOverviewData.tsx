@@ -39,7 +39,10 @@ export function MatchOverviewData({ match }: { match: Match }) {
         return response.json() as Promise<Payload>;
       })
       .then(data => { if (!controller.signal.aborted) setPayload(data); })
-      .catch(() => { if (!controller.signal.aborted) setPayload(null); });
+      .catch(reason => {
+        if (controller.signal.aborted || reason?.name === "AbortError") return;
+        setPayload(null);
+      });
     return () => controller.abort();
   }, [league?.id, league?.seasonId, league?.hasStandings]);
   const formRows = arr(payload?.data?.form?.teams);
