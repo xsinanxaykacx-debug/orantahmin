@@ -7,6 +7,23 @@ const HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36"
 };
 
+function extractMatchData(pageProps: any): any | null {
+  const candidates = [
+    pageProps?.match,
+    pageProps?.matchDetails,
+    pageProps?.data?.match,
+    pageProps?.data?.matchDetails,
+    pageProps?.data,
+    pageProps
+  ];
+  for (const candidate of candidates) {
+    if (candidate && typeof candidate === "object" && candidate.general && (candidate.content || candidate.header)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 function readPageData(html: string): any | null {
   const script = html.match(/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
   if (!script?.[1]) return null;
@@ -14,11 +31,31 @@ function readPageData(html: string): any | null {
     const nextData = JSON.parse(script[1]);
     const pageProps = nextData?.props?.pageProps;
     if (!pageProps || typeof pageProps !== "object") return null;
-    const data = pageProps.match || pageProps.matchDetails || pageProps;
-    return data?.general ? data : null;
+    return extractMatchData(pageProps);
   } catch {
     return null;
   }
+}
+
+function describeSections(data: any) {
+  const content = data?.content || {};
+  const stats = content?.stats?.Periods || {};
+  const facts = content?.matchFacts || {};
+  return {
+    general: Boolean(data?.general),
+    header: Boolean(data?.header),
+    venue: Boolean(facts?.infoBox?.Stadium || facts?.infoBox?.stadium || data?.general?.venue),
+    referee: Boolean(facts?.infoBox?.Referee || facts?.infoBox?.referee || data?.general?.referee),
+    weather: Boolean(content?.weather),
+    teamForm: Array.isArray(facts?.teamForm) && facts.teamForm.length > 0,
+    headToHead: Boolean(content?.h2h),
+    lineups: Boolean(content?.lineup),
+    events: Boolean(facts?.events?.events?.length || data?.header?.events?.length),
+    stats: Object.values(stats).some((period: any) => Array.isArray(period?.stats) && period.stats.length > 0),
+    playerStats: Boolean(content?.playerStats && Object.keys(content.playerStats).length),
+    shotmap: Boolean(content?.shotmap?.shots?.length),
+    momentum: Boolean(content?.momentum || facts?.momentum)
+  };
 }
 
 export default async function handler(req: Req, res: Res) {
@@ -30,8 +67,6 @@ export default async function handler(req: Req, res: Res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=900");
   try {
-    // FotMob now hydrates some match data through signed internal requests.
-    // The canonical match page can still expose pre-rendered match data in __NEXT_DATA__.
     const response = await fetch(`https://www.fotmob.com/match/${encodeURIComponent(matchId)}`, {
       headers: HEADERS,
       redirect: "follow",
@@ -42,10 +77,20 @@ export default async function handler(req: Req, res: Res) {
     const data = readPageData(html);
     if (!data) {
       return res.status(502).json({
-        error: "FotMob maç sayfası açıldı ancak sunucu tarafında maç JSON verisi bulunamadı. Bu maçın verileri tarayıcıda imzalı istekle yükleniyor."
+        error: "FotMob maç sayfası açıldı ancak gömülü maç verisi bulunamadı. Bazı maçlarda FotMob veriyi yalnızca istemci tarafında yüklüyor.",
+        matchId,
+        finalUrl: response.url,
+        htmlBytes: new TextEncoder().encode(html).length
       });
     }
-    return res.status(200).json({ source: "FotMob", matchId, data });
+    return res.status(200).json({
+      source: "FotMob",
+      matchId,
+      finalUrl: response.url,
+      fetchedAt: new Date().toISOString(),
+      sections: describeSections(data),
+      data
+    });
   } catch (error) {
     return res.status(502).json({ error: error instanceof Error ? error.message : "FotMob maç detayları alınamadı." });
   }
