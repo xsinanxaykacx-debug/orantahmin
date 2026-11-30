@@ -109,13 +109,12 @@ export function FotMobLineupPanel({ matchId }: { matchId: string | number }) {
   const [loading, setLoading] = useState(true);
   const [mapping, setMapping] = useState<MapRecord | null>(null);
   const [lineups, setLineups] = useState<{ home: Team | null; away: Team | null; type: string } | null>(null);
-  const [lineupSource, setLineupSource] = useState("");
   const [message, setMessage] = useState("");
   const [fetchedAt, setFetchedAt] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setMapping(null); setLineups(null); setLineupSource(""); setMessage(""); setFetchedAt("");
+    setLoading(true); setMapping(null); setLineups(null); setMessage(""); setFetchedAt("");
     (async () => {
       try {
         const mapResponse = await fetch("/data/fotmob-event-map.json", { cache: "no-store", signal: controller.signal });
@@ -136,7 +135,6 @@ export function FotMobLineupPanel({ matchId }: { matchId: string | number }) {
           const iddaaParsed = iddaaResponse.ok ? splitIddaaLineups(iddaaBody) : null;
           if (iddaaParsed) {
             setLineups(iddaaParsed);
-            setLineupSource("iddaa.com");
             setFetchedAt(iddaaBody.fetchedAt || "");
             foundLineup = true;
           }
@@ -155,7 +153,6 @@ export function FotMobLineupPanel({ matchId }: { matchId: string | number }) {
           const parsed = splitLineups(body.data);
           if (!parsed.home && !parsed.away) throw new Error("İddaa.com ve FotMob kaynaklarında bu maç için yayınlanmış kadro veya muhtemel 11 bulunamadı.");
           setLineups(parsed);
-          setLineupSource("FotMob");
           setFetchedAt(body.fetchedAt || "");
         }
       } catch (error) {
@@ -176,7 +173,6 @@ export function FotMobLineupPanel({ matchId }: { matchId: string | number }) {
     </section>
   </div>;
 
-  const confirmed = /standard|confirmed|official/i.test(lineups.type);
   return <div className="detail-content">
     <section className="info-card fotmob-panel">
       <div className="card-heading"><span>{lineups.type || "Muhtemel 11"}</span><small>{fetchedAt ? `Saat: ${new Date(fetchedAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}` : ""}</small></div>
