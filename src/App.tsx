@@ -436,7 +436,11 @@ function App() {
     const liveOnly = iddaaLiveMatches.filter(match => !baseIds.has(String(match.matchId)));
     return [...merged, ...liveOnly];
   }, [bulletin, fotmobLiveStates, fotmobFinishedMatches, iddaaLiveMatches]);
-  const displayMatches = matches;
+  const todayKey = todayIstanbulKey();
+  const displayMatches = matches.filter(match => {
+    const matchKey = matchDateKey(match);
+    return !matchKey || matchKey >= todayKey;
+  });
 
   const allMatchesForFilters = displayMatches;
   const dateOptions = useMemo(
