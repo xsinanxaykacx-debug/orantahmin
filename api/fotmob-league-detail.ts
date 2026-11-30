@@ -23,30 +23,40 @@ export default async function handler(req: Req, res: Res) {
         dataLeagueId = Number(matchDetails?.general?.parentLeagueId || matchDetails?.general?.leagueId || dataLeagueId);
       }
     }
-    // FotMob'un lig sayfasındaki tablo için ayrı tltable endpoint'ini kullan.
-    // /leagues?id=... bazı ortamlarda 401 döndürebiliyor.
-    const tableResponse = await fetch(`https://www.fotmob.com/api/data/tltable?leagueId=${encodeURIComponent(String(dataLeagueId))}`, {
-      headers: { Accept: "application/json", "User-Agent": UA, Referer: "https://www.fotmob.com/" },
-      signal: AbortSignal.timeout(18000)
-    });
-    const tableContentType = tableResponse.headers.get("content-type") || "";
-    let data: any = null;
-    let tableError = "";
-    if (tableResponse.ok && tableContentType.includes("json")) {
-      data = await tableResponse.json();
-    } else {
-      tableError = `FotMob puan tablosu alınamadı (HTTP ${tableResponse.status}).`;
-      // Fallback: lig genel endpoint'i tabloyu bazı liglerde de içerir.
-      const fallback = await fetch(`https://www.fotmob.com/api/data/leagues?id=${encodeURIComponent(String(dataLeagueId))}`, {
+    // Önce küçük lig tablosu akışını dene. Bazı FotMob edge noktalarında
+    // bu rota 401 döndüğünde, aynı tablonun data.fotmob.com dosya akışına geç.
+    const requestJson = async (url: string) => {
+      const response = await fetch(url, {
         headers: { Accept: "application/json", "User-Agent": UA, Referer: "https://www.fotmob.com/" },
         signal: AbortSignal.timeout(18000)
       });
-      const fallbackType = fallback.headers.get("content-type") || "";
-      if (fallback.ok && fallbackType.includes("json")) {
-        data = await fallback.json();
-      } else {
-        return res.status(502).json({ error: `${tableError} Lig verisi yedek isteği de başarısız (HTTP ${fallback.status}).` });
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok || !contentType.includes("json")) {
+        return { data: null, status: response.status };
       }
+      return { data: await response.json(), status: response.status };
+    };
+    let data: any = null;
+    const failures: string[] = [];
+    const compactTable = await requestJson(`https://www.fotmob.com/api/data/tltable?leagueId=${encodeURIComponent(String(dataLeagueId))}`);
+    data = compactTable.data;
+    if (!data) failures.push(`tltable HTTP ${compactTable.status}`);
+
+    if (!data) {
+      const tableFileUrl = `http://data.fotmob.com/tables.ext.${dataLeagueId}.fot.gz`;
+      const tableFile = await requestJson(`https://www.fotmob.com/api/data/table?url=${encodeURIComponent(tableFileUrl)}`);
+      data = tableFile.data;
+      if (!data) failures.push(`table HTTP ${tableFile.status}`);
+    }
+
+    if (!data) {
+      const leaguePage = await requestJson(`https://www.fotmob.com/api/data/leagues?id=${encodeURIComponent(String(dataLeagueId))}&tab=table&type=league&timeZone=Europe%2FIstanbul`);
+      data = leaguePage.data;
+      if (!data) failures.push(`leagues HTTP ${leaguePage.status}`);
+    }
+
+    if (!data) {
+      return res.status(502).json({ error: `FotMob puan tablosu alınamadı. Denenen uç noktalar: ${failures.join(", ")}.` });
     }
     const tableSource = Array.isArray(data) ? data
       : Array.isArray(data?.table) ? data.table
