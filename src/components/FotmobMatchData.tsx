@@ -160,10 +160,15 @@ export function FotmobMatchData({ match }: { match: Match }) {
 
   const content = payload?.content || {};
   const statsSource = first(content?.stats?.Periods?.All?.stats, content?.stats, content?.matchFacts?.stats, payload?.stats);
-  const stats = useMemo(() => flattenStats(statsSource).slice(0, 16), [statsSource]);
+  const stats = useMemo(() => flattenStats(statsSource), [statsSource]);
   const h2h = content?.h2h || {};
   const h2hRows = findRows(h2h, ["matches", "events", "fixtures", "games"]);
   const facts = content?.matchFacts || {};
+  const events = asArray(first(facts?.events?.events, payload?.header?.events, facts?.events));
+  const playerStats = content?.playerStats && typeof content.playerStats === "object" ? Object.values(content.playerStats) as any[] : [];
+  const shotRows = asArray(content?.shotmap?.shots);
+  const momentumRoot = first(content?.momentum?.main?.data, content?.momentum?.data, facts?.momentum?.main?.data, facts?.momentum?.data);
+  const momentumPoints = asArray(momentumRoot);
   const general = payload?.general || {};
   const infoBox = facts?.infoBox || {};
   const stadiumRaw = first(infoBox?.Stadium, infoBox?.stadium, findDeep(payload, ["Stadium", "venue"]), findLabeledValue(payload, ["Stadium", "Venue"]), general?.venue, payload?.header?.venue);
@@ -196,6 +201,33 @@ export function FotmobMatchData({ match }: { match: Match }) {
   const homeFotmobForm = fotmobTeamForm(homeId, match.homeName);
   const awayFotmobForm = fotmobTeamForm(awayId, match.awayName);
   const h2hSummary = h2h?.summary || h2h?.stats || {};
+  const playerRating = (player: any) => {
+    const direct = first(player?.rating, player?.performance?.rating);
+    if (direct != null) return displayValue(direct);
+    const walk = (value: any, depth = 0): any => {
+      if (!value || typeof value !== "object" || depth > 8) return undefined;
+      for (const [key, child] of Object.entries(value)) {
+        if (/^fotmob rating$|^rating$/i.test(key)) {
+          const stat = child as any;
+          const result = first(stat?.value, stat?.stat?.value, stat?.stat, stat);
+          if (result != null && typeof result !== "object") return result;
+        }
+      }
+      for (const child of Object.values(value)) {
+        const found = walk(child, depth + 1);
+        if (found != null) return found;
+      }
+      return undefined;
+    };
+    return displayValue(walk(player?.stats));
+  };
+  const eventLabel = (event: any) => displayValue(first(event?.type, event?.eventType, event?.text, event?.name, "Maç olayı"));
+  const eventPlayer = (event: any) => displayValue(first(event?.player?.name, event?.playerName, event?.player, event?.playerIn?.name, event?.player_in?.name));
+  const eventMinute = (event: any) => {
+    const minute = first(event?.timeStr, event?.minute, event?.time, event?.min);
+    const added = first(event?.addedTime, event?.added, event?.addedMinute);
+    return minute == null ? "" : `${displayValue(minute)}'${added != null ? `+${displayValue(added)}` : ""}`;
+  };
   const h2hCount = (value: any): number => {
     const item = value && typeof value === "object" ? value as Record<string, any> : null;
     const count = Number(item ? first(item.count, item.value, item.matches) : value);
@@ -224,6 +256,29 @@ export function FotmobMatchData({ match }: { match: Match }) {
       </div>
     </section>
 
+    {events.length > 0 && <section className="info-card">
+      <div className="card-heading"><span>MAÇ OLAYLARI</span><small>FotMob · {events.length} olay</small></div>
+      <div className="match-overview-results">{events.map((event: any, index: number) => <div key={event.id || index}>
+        <small>{eventMinute(event) || "—"}</small>
+        <span>{[eventLabel(event), eventPlayer(event), displayValue(first(event?.assist?.name, event?.assist?.player?.name))].filter(Boolean).join(" · ")}</span>
+        <Score value={displayValue(first(event?.scoreStr, event?.score?.home != null ? `${event.score.home} - ${event.score.away}` : "")) || "—"} />
+      </div>)}</div>
+    </section>}
+    {playerStats.length > 0 && <section className="info-card">
+      <div className="card-heading"><span>OYUNCU PERFORMANSLARI</span><small>FotMob · {playerStats.length} oyuncu kaydı</small></div>
+      <div className="match-overview-results">{playerStats.filter((player: any) => player?.name).map((player: any, index: number) => <div key={player.id || index}>
+        <small>{displayValue(first(player?.shirtNumber, player?.usualPosition, "—"))}</small>
+        <span>{displayValue(player.name)}{player.teamName ? ` · ${displayValue(player.teamName)}` : ""}</span>
+        <Score value={playerRating(player) || "—"} />
+      </div>)}</div>
+    </section>}
+    {(shotRows.length > 0 || momentumPoints.length > 0) && <section className="info-card">
+      <div className="card-heading"><span>GELİŞMİŞ MAÇ VERİLERİ</span><small>FotMob</small></div>
+      <div className="info-grid">
+        {shotRows.length > 0 && <div><span>Şut haritası</span><strong>{shotRows.length} şut kaydı</strong></div>}
+        {momentumPoints.length > 0 && <div><span>Maç momentumu</span><strong>{momentumPoints.length} zaman noktası</strong></div>}
+      </div>
+    </section>}
     <section className="info-card">
       <div className="card-heading"><span>İKİLİ REKABET</span><small>FotMob H2H</small></div>
       {Object.keys(h2hSummary).length ? <div className="h2h-bars">{Object.entries(h2hSummary).slice(0, 3).map(([key, value], index) => {
