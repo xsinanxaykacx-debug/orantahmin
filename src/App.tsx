@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { OddsService } from "./services/iddaaOddsService";
 import type { BulletinDocument, BulletinMatch, MatchDetailTab } from "./types/match";
-import { dedupeByMatchId, isValidOdds, uniqueOdds } from "./utils/bulletinUtils";
+import { dedupeByMatchId, uniqueOdds } from "./utils/bulletinUtils";
 import "./index.css";
 import { IddaaLineupPanel } from "./components/IddaaLineupPanel";
 import { IddaaLeagueHub } from "./components/IddaaLeagueHub";
