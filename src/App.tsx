@@ -52,7 +52,7 @@ function findTeamBadge(name: string): Promise<string | null> {
 }
 function TeamCrest({ name, large = false, logo }: { name: string; large?: boolean; logo?: unknown }) {
   const className = large ? "detail-crest" : "team-crest";
-  const directLogo = typeof logo === "string" && /^https?:\\/\\//i.test(logo) ? logo : null;
+  const directLogo = typeof logo === "string" && /^https?:\/\//i.test(logo) ? logo : null;
   const [resolvedLogo, setResolvedLogo] = useState<string | null>(directLogo);
   useEffect(() => {
     let active = true;
@@ -73,7 +73,7 @@ function teamBadgeFromFields(fields: MatchFields, side: "home" | "away"): unknow
     : ["awayLogo", "away_logo", "awayTeamLogo", "awayTeamImage", "team2Logo", "logoAway"];
   for (const key of keys) {
     const value = fields[key];
-    if (typeof value === "string" && /^https?:\\/\\//i.test(value)) return value;
+    if (typeof value === "string" && /^https?:\/\//i.test(value)) return value;
   }
   return null;
 }
