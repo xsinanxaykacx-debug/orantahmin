@@ -452,3 +452,20 @@ button { cursor: pointer; }
   .team-line strong { font-size: 13px; }
   .row-odds b { font-size: 11px; }
 }
+
+/* Match detail overview: team form, standings and recent results */
+.match-overview-data { display: grid; gap: 14px; }
+.match-overview-forms { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.match-overview-forms > div { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.match-overview-forms b { color: var(--text-primary,#e7edf7); font-size: 13px; font-weight: 600; }
+.match-overview-form { display: flex; gap: 5px; min-height: 25px; align-items: center; }
+.match-overview-form i { width: 23px; height: 23px; display: grid; place-items: center; border-radius: 6px; font-size: 10px; font-style: normal; font-weight: 700; }
+.match-overview-note { margin: 10px 0 0; color: var(--text-muted,#8996aa); font-size: 12px; line-height: 1.55; }
+.match-overview-modes { margin: 8px 0 12px; }
+.match-overview-results { display: grid; gap: 0; }
+.match-overview-results > div { display: grid; grid-template-columns: 76px minmax(0,1fr) 54px; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border,#303949); }
+.match-overview-results > div:last-child { border-bottom: 0; }
+.match-overview-results small { color: var(--text-muted,#8996aa); font-size: 10px; }
+.match-overview-results span { min-width: 0; color: var(--text-primary,#dce5f3); font-size: 12px; }
+.match-overview-results b { color: var(--text-primary,#e7edf7); text-align: right; font-size: 12px; font-weight: 600; }
+@media(max-width:560px){.match-overview-forms{grid-template-columns:1fr}.match-overview-results>div{grid-template-columns:65px minmax(0,1fr) 48px;gap:7px}}
