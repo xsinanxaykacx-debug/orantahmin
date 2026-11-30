@@ -3,7 +3,7 @@ import { OddsService } from "./services/iddaaOddsService";
 import type { BulletinDocument, BulletinMatch, MatchDetailTab, MatchFields } from "./types/match";
 import { dedupeByMatchId, isValidOdds, uniqueOdds } from "./utils/bulletinUtils";
 import "./index.css";
-import { IddaaLineupPanel } from "./components/IddaaLineupPanel";
+import { FotMobLineupPanel } from "./components/FotMobLineupPanel";
 import { IddaaLeagueHub } from "./components/IddaaLeagueHub";
 import { settleMarketOutcome, type MatchResult } from "./utils/marketSettlement";
 import { IDDAA_LEAGUES } from "./lib/iddaaLeagues";
@@ -241,7 +241,7 @@ function MatchDetail({ match, tab, onTabChange }: {
       <nav className="detail-tabs" aria-label="Maç detay sekmeleri">
         {detailTabs.map((item) => <button type="button" key={item.id} className={tab === item.id ? "active" : ""} onClick={() => onTabChange(item.id)}>{item.label}</button>)}
       </nav>
-      {tab === "overview" ? <Overview match={match} /> : tab === "odds" ? <OddsAnalysis match={match} /> : tab === "squad" ? <IddaaLineupPanel matchId={match.matchId} /> : <DetailPlaceholder />}
+      {tab === "overview" ? <Overview match={match} /> : tab === "odds" ? <OddsAnalysis match={match} /> : tab === "squad" ? <FotMobLineupPanel matchId={match.matchId} /> : <DetailPlaceholder />}
     </div>
   );
 }
