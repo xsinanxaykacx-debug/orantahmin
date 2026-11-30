@@ -5,7 +5,20 @@ type Match = BulletinMatch & { sourceRecords: BulletinMatch[] };
 type MapRow = { iddaaEventId?: string; state?: string; fotmobMatchId?: number | string };
 type FotmobPayload = { data?: any; error?: string };
 const asArray = (value: any): any[] => Array.isArray(value) ? value : [];
-const asText = (value: any): string => value == null ? "" : String(value);
+const asText = (value: any): string => {
+  if (value == null) return "";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.map(asText).filter(Boolean).join(" · ");
+  if (typeof value === "object") {
+    const name = value.name ?? value.text ?? value.title ?? value.label;
+    if (name != null) {
+      const place = [name, value.city, value.country].filter(Boolean).map(asText).join(", ");
+      return place;
+    }
+    return "";
+  }
+  return "";
+};
 const first = (...values: any[]) => values.find(value => value !== undefined && value !== null && value !== "");
 const norm = (value: any) => asText(value).toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]/g, "");
 const dateText = (value: any) => {
@@ -50,7 +63,8 @@ export function FotmobMatchData({ match }: { match: Match }) {
       })
       .then(data => { if (!controller.signal.aborted && data) setPayload(data); })
       .catch(reason => {
-        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "FotMob verisi alınamadı.");
+        if (controller.signal.aborted || reason?.name === "AbortError") return;
+        setError(reason instanceof Error ? reason.message : "FotMob verisi alınamadı.");
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -88,9 +102,9 @@ export function FotmobMatchData({ match }: { match: Match }) {
     <section className="info-card">
       <div className="card-heading"><span>MAÇ BİLGİLERİ VE İSTATİSTİKLER</span><small>FotMob {fotmobId ? `· ${fotmobId}` : ""}</small></div>
       <div className="info-grid">
-        <div><span>Organizasyon / Hafta</span><strong>{[general?.leagueName, general?.matchRound ? `${general.matchRound}. Hafta` : ""].filter(Boolean).join(" · ") || "Veri yok"}</strong></div>
-        <div><span>Stadyum</span><strong>{venue || "Veri yok"}</strong></div>
-        <div><span>Hakem</span><strong>{referee || "Veri yok"}</strong></div>
+        <div><span>Organizasyon / Hafta</span><strong>{[asText(general?.leagueName), general?.matchRound ? `${asText(general.matchRound)}. Hafta` : ""].filter(Boolean).join(" · ") || "Veri yok"}</strong></div>
+        <div><span>Stadyum</span><strong>{asText(venue) || "Veri yok"}</strong></div>
+        <div><span>Hakem</span><strong>{asText(referee) || "Veri yok"}</strong></div>
         <div><span>Hava durumu</span><strong>{weatherText || "Veri yok"}</strong></div>
       </div>
       {stats.length ? <div className="fotmob-stat-list">{stats.map((item: any, index: number) => <div className="fotmob-stat-row" key={item.key || item.title || index}>
@@ -99,12 +113,12 @@ export function FotmobMatchData({ match }: { match: Match }) {
     </section>
 
     <section className="info-card">
-      <div className="card-heading"><span>PUAN DURUMU</span><small>{general?.leagueName || "FotMob lig tablosu"}</small></div>
+      <div className="card-heading"><span>PUAN DURUMU</span><small>{asText(general?.leagueName) || "FotMob lig tablosu"}</small></div>
       <div className="iddaa-subtabs match-overview-modes">
         {(["all", "home", "away"] as const).map((mode, index) => <button type="button" key={mode} className={tableMode === mode ? "active" : ""} onClick={() => setTableMode(mode)}>{["Genel", "İç saha", "Deplasman"][index]}</button>)}
       </div>
       {tableRows.length ? <div className="league-table-scroll"><table className="league-table iddaa-standings-table"><thead><tr><th>#</th><th>Takım</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG:YG</th><th>Av</th><th>P</th></tr></thead><tbody>{tableRows.map((row: any, index: number) => <tr key={row.id || row.name || index}>
-        <td>{first(row.idx, row.position, index + 1)}</td><td>{first(row.name, row.shortName, row.team?.name, "—")}</td><td>{first(row.played, row.matches, "—")}</td><td>{first(row.wins, row.won, "—")}</td><td>{first(row.draws, row.drawn, "—")}</td><td>{first(row.losses, row.lost, "—")}</td><td>{first(row.scoresStr, "—")}</td><td>{first(row.goalConDiff, row.goalDifference, "—")}</td><td><b>{first(row.pts, row.points, "—")}</b></td>
+        <td>{asText(first(row.idx, row.position, index + 1))}</td><td>{asText(first(row.name, row.shortName, row.team?.name, "—"))}</td><td>{asText(first(row.played, row.matches, "—"))}</td><td>{asText(first(row.wins, row.won, "—"))}</td><td>{asText(first(row.draws, row.drawn, "—"))}</td><td>{asText(first(row.losses, row.lost, "—"))}</td><td>{asText(first(row.scoresStr, "—"))}</td><td>{asText(first(row.goalConDiff, row.goalDifference, "—"))}</td><td><b>{asText(first(row.pts, row.points, "—"))}</b></td>
       </tr>)}</tbody></table></div> : <p className="match-overview-note">FotMob bu maç için lig tablosu sağlamadı.</p>}
       {!teamRows.length && tableRows.length > 0 ? <p className="match-overview-note">Takımların tablo satırları eşleşmedi; tam tablo gösteriliyor.</p> : null}
     </section>
@@ -123,7 +137,7 @@ export function FotmobMatchData({ match }: { match: Match }) {
 
     <section className="info-card">
       <div className="card-heading"><span>MAÇ OLAYLARI</span><small>Gol ve kartlar</small></div>
-      {events.length ? <div className="match-overview-results">{events.filter((event: any) => ["Goal", "Card", "YellowCard", "RedCard"].includes(String(event.type))).slice(0, 12).map((event: any, index: number) => <div key={event.eventId || index}><small>{first(event.timeStr, event.time, "—")}'</small><span>{first(event.player?.name, event.nameStr, event.type, "Olay")}{event.ownGoal ? " (K.K.)" : ""}</span><b>{event.type}</b></div>)}</div> : <p className="match-overview-note">Maç olayı verisi yok.</p>}
+      {events.length ? <div className="match-overview-results">{events.filter((event: any) => ["Goal", "Card", "YellowCard", "RedCard"].includes(String(event.type))).slice(0, 12).map((event: any, index: number) => <div key={event.eventId || index}><small>{asText(first(event.timeStr, event.time, "—"))}'</small><span>{asText(first(event.player?.name, event.nameStr, event.type, "Olay"))}{event.ownGoal ? " (K.K.)" : ""}</span><b>{event.type}</b></div>)}</div> : <p className="match-overview-note">Maç olayı verisi yok.</p>}
     </section>
     {error ? <p className="match-overview-note">{error}</p> : null}
   </div>;
