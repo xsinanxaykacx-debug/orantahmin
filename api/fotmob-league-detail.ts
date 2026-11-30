@@ -31,9 +31,9 @@ export default async function handler(req: Req, res: Res) {
     if (!upstream.ok || !contentType.includes("json")) return res.status(502).json({ error: `FotMob lig verisi alınamadı (HTTP ${upstream.status}).` });
     const data = await upstream.json();
     const allFixtures = Array.isArray(data?.fixtures?.allMatches) ? data.fixtures.allMatches : [];
-    const tableGroups = Array.isArray(data?.table) ? data.table.map((group: any) => ({
-      name: group?.data?.tableName || group?.data?.leagueName || group?.data?.ccode || data?.details?.name || "Puan durumu",
-      rows: (group?.data?.table?.all || group?.table?.all || []).map((row: any) => {
+    const tableGroups = Array.isArray(data?.table) ? data.table.map((group: any) => {
+      const rawTable = group?.data?.table || group?.table || {};
+      const normalizeRows = (items: any[]) => items.map((row: any) => {
         const teamId = Number(row?.id) || null;
         const teamName = String(row?.name || row?.shortName || "");
         const recentForm = allFixtures
@@ -64,8 +64,18 @@ export default async function handler(req: Req, res: Res) {
           .map((item: any) => item.result)
           .reverse();
         return { ...row, recentForm };
-      })
-    })).filter((group: any) => group.rows.length) : [];
+      });
+      const all = normalizeRows(Array.isArray(rawTable.all) ? rawTable.all : []);
+      return {
+        name: group?.data?.tableName || group?.data?.leagueName || group?.data?.ccode || data?.details?.name || "Puan durumu",
+        table: {
+          all,
+          home: normalizeRows(Array.isArray(rawTable.home) ? rawTable.home : []),
+          away: normalizeRows(Array.isArray(rawTable.away) ? rawTable.away : [])
+        },
+        rows: all
+      };
+    }).filter((group: any) => group.table.all.length) : [];
     const upcoming = allFixtures.filter((match: any) => !match?.status?.finished && !match?.status?.cancelled)
       .sort((a: any, b: any) => String(a?.status?.utcTime || "").localeCompare(String(b?.status?.utcTime || "")));
     const recent = allFixtures.filter((match: any) => match?.status?.finished)
