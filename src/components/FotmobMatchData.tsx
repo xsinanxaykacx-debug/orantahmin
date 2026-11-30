@@ -7,7 +7,7 @@ type FotmobPayload = { data?: any; error?: string };
 const asArray = (value: any): any[] => Array.isArray(value) ? value : [];
 const asText = (value: any): string => value == null ? "" : String(value);
 const first = (...values: any[]) => values.find(value => value !== undefined && value !== null && value !== "");
-const norm = (value: any) => asText(value).toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]/g, "");
+const norm = (value: any) => asText(value).toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]/g, "");
 const dateText = (value: any) => {
   if (!value) return "—";
   const date = new Date(value);
