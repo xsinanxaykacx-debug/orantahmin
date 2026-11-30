@@ -63,8 +63,9 @@ function TeamCrest({ name, large = false, logo }: { name: string; large?: boolea
     return () => { active = false; };
   }, [name, directLogo]);
   return <span className={className}>
-    <span>{name.trim().slice(0, 1).toLocaleUpperCase("tr-TR") || "?"}</span>
-    {resolvedLogo ? <img src={resolvedLogo} alt="" loading="lazy" onError={() => setResolvedLogo(null)} /> : null}
+    {resolvedLogo
+      ? <img src={resolvedLogo} alt="" loading="lazy" onError={() => setResolvedLogo(null)} />
+      : <span>{name.trim().slice(0, 1).toLocaleUpperCase("tr-TR") || "?"}</span>}
   </span>;
 }
 function teamBadgeFromFields(fields: MatchFields, side: "home" | "away"): unknown {
