@@ -166,7 +166,8 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
   const infoBox = facts?.infoBox || {};
   const stadiumRaw = first(infoBox?.Stadium, infoBox?.stadium, findDeep(payload, ["Stadium", "venue"]), findLabeledValue(payload, ["Stadium", "Venue"]), general?.venue, payload?.header?.venue);
   const refereeRaw = first(infoBox?.Referee, infoBox?.referee, findDeep(payload, ["Referee", "referee"]), findLabeledValue(payload, ["Referee"]), general?.referee, payload?.header?.referee);
-  const venue = displayValue(stadiumRaw);\n  const venueDetails = [venue, findDeep(stadiumRaw, ["capacity"]) ? "Kapasite " + displayValue(findDeep(stadiumRaw, ["capacity"])) : "", findDeep(stadiumRaw, ["surface", "pitch"]) ? "Zemin " + displayValue(findDeep(stadiumRaw, ["surface", "pitch"])) : ""].filter(Boolean).join(" · ");
+  const venue = displayValue(stadiumRaw);
+  const venueDetails = [venue, findDeep(stadiumRaw, ["capacity"]) ? "Kapasite " + displayValue(findDeep(stadiumRaw, ["capacity"])) : "", findDeep(stadiumRaw, ["surface", "pitch"]) ? "Zemin " + displayValue(findDeep(stadiumRaw, ["surface", "pitch"])) : ""].filter(Boolean).join(" · ");
   const referee = displayValue(refereeRaw);
   const weatherRaw = first(content?.weather, findDeep(content, ["weather"]), findDeep(payload, ["weather"]), findLabeledValue(payload, ["Weather", "Hava", "Temperature"]));
   const weatherText = weatherRaw && typeof weatherRaw === "object"
