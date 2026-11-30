@@ -23,15 +23,38 @@ export default async function handler(req: Req, res: Res) {
         dataLeagueId = Number(matchDetails?.general?.parentLeagueId || matchDetails?.general?.leagueId || dataLeagueId);
       }
     }
-    const upstream = await fetch(`https://www.fotmob.com/api/data/leagues?id=${encodeURIComponent(String(dataLeagueId))}`, {
+    // FotMob'un lig sayfasındaki tablo için ayrı tltable endpoint'ini kullan.
+    // /leagues?id=... bazı ortamlarda 401 döndürebiliyor.
+    const tableResponse = await fetch(`https://www.fotmob.com/api/data/tltable?leagueId=${encodeURIComponent(String(dataLeagueId))}`, {
       headers: { Accept: "application/json", "User-Agent": UA, Referer: "https://www.fotmob.com/" },
       signal: AbortSignal.timeout(18000)
     });
-    const contentType = upstream.headers.get("content-type") || "";
-    if (!upstream.ok || !contentType.includes("json")) return res.status(502).json({ error: `FotMob lig verisi alınamadı (HTTP ${upstream.status}).` });
-    const data = await upstream.json();
+    const tableContentType = tableResponse.headers.get("content-type") || "";
+    let data: any = null;
+    let tableError = "";
+    if (tableResponse.ok && tableContentType.includes("json")) {
+      data = await tableResponse.json();
+    } else {
+      tableError = `FotMob puan tablosu alınamadı (HTTP ${tableResponse.status}).`;
+      // Fallback: lig genel endpoint'i tabloyu bazı liglerde de içerir.
+      const fallback = await fetch(`https://www.fotmob.com/api/data/leagues?id=${encodeURIComponent(String(dataLeagueId))}`, {
+        headers: { Accept: "application/json", "User-Agent": UA, Referer: "https://www.fotmob.com/" },
+        signal: AbortSignal.timeout(18000)
+      });
+      const fallbackType = fallback.headers.get("content-type") || "";
+      if (fallback.ok && fallbackType.includes("json")) {
+        data = await fallback.json();
+      } else {
+        return res.status(502).json({ error: `${tableError} Lig verisi yedek isteği de başarısız (HTTP ${fallback.status}).` });
+      }
+    }
+    const tableSource = Array.isArray(data?.table) ? data.table
+      : Array.isArray(data?.data) ? data.data
+      : data?.data?.table ? [data.data]
+      : data?.table?.all ? [{ data: { table: data.table, leagueName: data.leagueName } }]
+      : [];
     const allFixtures = Array.isArray(data?.fixtures?.allMatches) ? data.fixtures.allMatches : [];
-    const tableGroups = Array.isArray(data?.table) ? data.table.map((group: any) => {
+    const tableGroups = tableSource.map((group: any) => {
       const rawTable = group?.data?.table || group?.table || {};
       const normalizeRows = (items: any[]) => items.map((row: any) => {
         const teamId = Number(row?.id) || null;
@@ -67,7 +90,7 @@ export default async function handler(req: Req, res: Res) {
       });
       const all = normalizeRows(Array.isArray(rawTable.all) ? rawTable.all : []);
       return {
-        name: group?.data?.tableName || group?.data?.leagueName || group?.data?.ccode || data?.details?.name || "Puan durumu",
+        name: group?.data?.tableName || group?.data?.leagueName || group?.data?.ccode || data?.details?.name || data?.leagueName || "Puan durumu",
         table: {
           all,
           home: normalizeRows(Array.isArray(rawTable.home) ? rawTable.home : []),
@@ -75,7 +98,7 @@ export default async function handler(req: Req, res: Res) {
         },
         rows: all
       };
-    }).filter((group: any) => group.table.all.length) : [];
+    }).filter((group: any) => group.table.all.length);
     const upcoming = allFixtures.filter((match: any) => !match?.status?.finished && !match?.status?.cancelled)
       .sort((a: any, b: any) => String(a?.status?.utcTime || "").localeCompare(String(b?.status?.utcTime || "")));
     const recent = allFixtures.filter((match: any) => match?.status?.finished)
@@ -115,7 +138,7 @@ export default async function handler(req: Req, res: Res) {
       source: "FotMob",
       leagueId: Number(leagueId),
       dataLeagueId,
-      details: data?.details ? { id: data.details.id, name: data.details.name, selectedSeason: data.details.selectedSeason, country: data.details.country, leagueColor: data.details.leagueColor } : null,
+      details: data?.details ? { id: data.details.id, name: data.details.name, selectedSeason: data.details.selectedSeason, country: data.details.country, leagueColor: data.details.leagueColor } : (tableSource[0]?.data?.leagueName ? { id: dataLeagueId, name: tableSource[0].data.leagueName } : null),
       seasons,
       tableGroups,
       fixtures: fixtureList,
