@@ -29,7 +29,7 @@ const detailTabs: { id: MatchDetailTab; label: string }[] = [
 const TEAM_BADGE_CACHE = new Map<string, Promise<string | null>>();
 const FOTMOB_DATE_CACHE = new Map<string, Promise<Map<string, string>>>();
 function normalizeBadgeName(value: string): string {
-  return value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+  return value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/ı/g, "i").replace(/[^a-z0-9]+/g, "").trim();
 }
 function fotmobDateKey(value: string): string {
@@ -67,7 +67,7 @@ function findTeamBadge(name: string, date: string): Promise<string | null> {
 }
 function TeamCrest({ name, date, large = false, logo }: { name: string; date: string; large?: boolean; logo?: unknown }) {
   const className = large ? "detail-crest" : "team-crest";
-  const directLogo = typeof logo === "string" && /^https?:\\/\\//i.test(logo) ? logo : null;
+  const directLogo = typeof logo === "string" && /^https?:\/\//i.test(logo) ? logo : null;
   const [resolvedLogo, setResolvedLogo] = useState<string | null>(directLogo);
   useEffect(() => {
     let active = true;
@@ -89,7 +89,7 @@ function teamBadgeFromFields(fields: MatchFields, side: "home" | "away"): unknow
     : ["awayLogo", "away_logo", "awayTeamLogo", "awayTeamImage", "team2Logo", "logoAway"];
   for (const key of keys) {
     const value = fields[key];
-    if (typeof value === "string" && /^https?:\\/\\//i.test(value)) return value;
+    if (typeof value === "string" && /^https?:\/\//i.test(value)) return value;
   }
   return null;
 }
