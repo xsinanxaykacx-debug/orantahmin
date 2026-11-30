@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { BulletinMatch } from "../types/match";
+import { IDDAA_LEAGUES } from "../lib/iddaaLeagues";
+import { readStandingsGoals, readStandingsPosition, readStandingsRows, readStandingsStat } from "../lib/iddaaStandings";
 
 type Match = BulletinMatch & { sourceRecords: BulletinMatch[] };
 type MapRow = { iddaaEventId?: string; state?: string; fotmobMatchId?: number | string; fotmobLeagueId?: number | string; league?: string };
@@ -170,6 +172,9 @@ export function FotmobMatchData({ match }: { match: Match }) {
   const momentumRoot = first(content?.momentum?.main?.data, content?.momentum?.data, facts?.momentum?.main?.data, facts?.momentum?.data);
   const momentumPoints = asArray(momentumRoot);
   const general = payload?.general || {};
+  const [standings, setStandings] = useState<any[]>([]);
+  const [standingsLoading, setStandingsLoading] = useState(false);
+  const [standingsError, setStandingsError] = useState("");
   const infoBox = facts?.infoBox || {};
   const stadiumRaw = first(infoBox?.Stadium, infoBox?.stadium, findDeep(payload, ["Stadium", "venue"]), findLabeledValue(payload, ["Stadium", "Venue"]), general?.venue, payload?.header?.venue);
   const refereeRaw = first(infoBox?.Referee, infoBox?.referee, findDeep(payload, ["Referee", "referee"]), findLabeledValue(payload, ["Referee"]), general?.referee, payload?.header?.referee);
@@ -184,6 +189,40 @@ export function FotmobMatchData({ match }: { match: Match }) {
   const roundRaw = displayValue(first(general?.leagueRoundName, general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"]), findLabeledValue(payload, ["Round", "Matchday", "Week", "Hafta"])));
   const roundText = roundRaw ? (/hafta|round|matchday/i.test(roundRaw) ? roundRaw : roundRaw + ". Hafta") : "";
 
+  useEffect(() => {
+    const leagueName = displayValue(first(general?.leagueName, findDeep(payload, ["leagueName", "tournamentName"])));
+    const normalizedLeague = norm(leagueName);
+    const league = IDDAA_LEAGUES.find(item =>
+      item.hasStandings &&
+      (norm(item.name).includes(normalizedLeague) || normalizedLeague.includes(norm(item.name.replace(/^Türkiye\s*/i, ""))))
+    );
+    if (!league || !normalizedLeague) {
+      setStandings([]);
+      setStandingsError("Bu organizasyon için İddaa puan tablosu eşleştirmesi bulunamadı.");
+      return;
+    }
+    const controller = new AbortController();
+    setStandingsLoading(true);
+    setStandingsError("");
+    setStandings([]);
+    fetch("/api/iddaa?resource=league&seasonId=" + league.seasonId + "&tournamentId=" + league.uniqueTournamentId + "&includeStandings=true&leagueName=" + encodeURIComponent(league.name) + "&seasonName=" + encodeURIComponent(league.seasonName), { cache: "no-store", signal: controller.signal })
+      .then(async response => {
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "İddaa puan durumu alınamadı.");
+        return body;
+      })
+      .then(body => {
+        if (controller.signal.aborted) return;
+        const rows = readStandingsRows(body?.data?.standings, "total");
+        setStandings(rows);
+        if (!rows.length) setStandingsError("İddaa bu lig için puan tablosu döndürmedi.");
+      })
+      .catch(reason => {
+        if (!controller.signal.aborted) setStandingsError(reason instanceof Error ? reason.message : "Puan durumu alınamadı.");
+      })
+      .finally(() => { if (!controller.signal.aborted) setStandingsLoading(false); });
+    return () => controller.abort();
+  }, [payload]);
   const homeId = String(general?.homeTeam?.id || "");
   const awayId = String(general?.awayTeam?.id || "");
   const fotmobTeamForm = (teamId: string, teamName: string | null | undefined) => {
@@ -279,6 +318,26 @@ export function FotmobMatchData({ match }: { match: Match }) {
         {momentumPoints.length > 0 && <div><span>Maç momentumu</span><strong>{momentumPoints.length} zaman noktası</strong></div>}
       </div>
     </section>}
+    <section className="info-card league-panel league-table-panel">
+      <div className="card-heading"><span>PUAN DURUMU</span><small>iddaa.com · {displayValue(first(general?.leagueName, "Lig"))}</small></div>
+      {standingsLoading ? <p className="match-overview-note">Lig puan durumu yükleniyor…</p>
+      : standings.length ? <div className="league-table-scroll"><table className="league-table iddaa-standings-table">
+        <thead><tr><th>Poz</th><th>Takım</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG:YG</th><th>+/-</th><th>P</th></tr></thead>
+        <tbody>{standings.map((row: any, index: number) => {
+          const team = row?.team || row?.participant || row?.competitor || {};
+          const teamName = asText(first(team?.name, row?.teamname, row?.["Takım"], "Takım"));
+          const played = readStandingsStat(row, "total", ["played", "matches", "matchplayed", "_played", "_matches"], "O");
+          const won = readStandingsStat(row, "total", ["won", "wins", "win"], "G");
+          const drawn = readStandingsStat(row, "total", ["drawn", "draws", "draw"], "B");
+          const lost = readStandingsStat(row, "total", ["lost", "losses", "loss"], "M");
+          const [gf, ga] = readStandingsGoals(row, "total");
+          const gd = readStandingsStat(row, "total", ["goalsdiff", "goaldifference", "goal_diff"], "+/-");
+          const points = readStandingsStat(row, "total", ["points", "pts"], "P");
+          return <tr key={String(team?.id || row?.teamid || teamName)}><td>{readStandingsPosition(row, index + 1)}</td><td>{teamName}</td><td>{asText(played) || "—"}</td><td>{asText(won) || "—"}</td><td>{asText(drawn) || "—"}</td><td>{asText(lost) || "—"}</td><td>{gf == null && ga == null ? "—" : asText(gf) + ":" + asText(ga)}</td><td>{gd == null ? "—" : (Number(gd) > 0 ? "+" : "") + String(gd)}</td><td><b>{asText(points) || "—"}</b></td></tr>;
+        })}</tbody>
+      </table></div>
+      : <p className="match-overview-note">{standingsError || "Puan durumu verisi bulunamadı."}</p>}
+    </section>
     <section className="info-card">
       <div className="card-heading"><span>İKİLİ REKABET</span><small>FotMob H2H</small></div>
       {Object.keys(h2hSummary).length ? <div className="h2h-bars">{Object.entries(h2hSummary).slice(0, 3).map(([key, value], index) => {
