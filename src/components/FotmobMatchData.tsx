@@ -32,12 +32,53 @@ function findRows(value: any, keys: string[]): any[] {
   for (const key of keys) if (Array.isArray(value[key])) return value[key];
   return [];
 }
+
+function findDeep(value: any, keys: string[], depth = 0): any {
+  if (!value || typeof value !== "object" || depth > 8) return undefined;
+  const wanted = new Set(keys.map(key => key.toLowerCase()));
+  for (const [key, child] of Object.entries(value)) {
+    if (wanted.has(key.toLowerCase()) && child != null && child !== "") return child;
+  }
+  for (const child of Object.values(value)) {
+    const found = findDeep(child, keys, depth + 1);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+function flattenStats(value: any, output: any[] = [], depth = 0): any[] {
+  if (!value || typeof value !== "object" || depth > 10) return output;
+  if (Array.isArray(value)) {
+    value.forEach(item => flattenStats(item, output, depth + 1));
+    return output;
+  }
+  const values = value.stats;
+  if (Array.isArray(values) && values.length >= 2 && values.every((item: any) => item == null || ["string", "number"].includes(typeof item))) {
+    output.push({ ...value, values });
+  } else {
+    Object.values(value).forEach(item => flattenStats(item, output, depth + 1));
+  }
+  return output;
+}
+
+function displayValue(value: any): string {
+  if (value == null) return "";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.map(displayValue).filter(Boolean).join(" · ");
+  if (typeof value === "object") {
+    return displayValue(first(value.text, value.name, value.value, value.title, value.label, value.displayName, value.temperature, value.condition));
+  }
+  return "";
+}
 function Score({ value }: { value: any }) { return <b>{value == null || value === "" ? "—" : asText(value)}</b>; }
 
 function FormBar({ name, value }: { name: string; value: any }) {
-  const raw = Array.isArray(value)
-    ? value.map((item: any) => asText(first(item?.value, item?.result, item))).join("")
-    : asText(value);
+  const formValue = value && typeof value === "object" && !Array.isArray(value)
+    ? first(value.formString, value.form, value.last5, value.total, value.results, value.value, value)
+    : value;
+  const raw = Array.isArray(formValue)
+    ? formValue.map((item: any) => asText(first(item?.value, item?.result, item?.outcome, item))).join("")
+    : asText(formValue);
   const results = raw.toUpperCase().split("").filter((item: string) => "WDLGBMY".includes(item)).slice(-5);
   const normalized = results.map((item: string) => item === "W" || item === "G" ? "G" : item === "D" || item === "B" ? "B" : "M");
   const points = normalized.reduce((sum: number, item: string) => sum + (item === "G" ? 3 : item === "B" ? 1 : 0), 0);
@@ -88,10 +129,8 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
   }, [match.matchId]);
 
   const content = payload?.content || {};
-  const statsGroups = asArray(content?.stats?.Periods?.All?.stats);
-  const stats = useMemo(() => statsGroups.flatMap((group: any) => asArray(group?.stats)).filter((item: any) =>
-    item && Array.isArray(item.stats) && item.stats.length >= 2
-  ).slice(0, 12), [statsGroups]);
+  const statsSource = content?.stats || content?.matchFacts?.stats || payload?.stats;
+  const stats = useMemo(() => flattenStats(statsSource).slice(0, 16), [statsSource]);
   const tableRoot = content?.table?.data?.table || content?.table?.table || content?.table;
   const tableRows = asArray(tableRoot?.[tableMode] || tableRoot?.all || tableRoot?.table?.[tableMode]);
   const h2h = content?.h2h || {};
@@ -99,10 +138,12 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
   const facts = content?.matchFacts || {};
   const events = asArray(facts?.events?.events || facts?.events);
   const general = payload?.general || {};
-  const venue = first(general?.venue?.name, payload?.header?.venue?.name, facts?.infoBox?.Stadium);
-  const referee = first(facts?.infoBox?.Referee, facts?.infoBox?.referee, general?.referee?.name, payload?.header?.referee?.name);
-  const weather = content?.weather;
-  const weatherText = weather ? [weather?.temperature, weather?.description, weather?.condition].filter(Boolean).join(" · ") : "";
+  const stadiumRaw = first(findDeep(payload, ["Stadium", "venue"]), general?.venue, payload?.header?.venue);
+  const refereeRaw = first(findDeep(payload, ["Referee", "referee"]), general?.referee, payload?.header?.referee);
+  const venue = displayValue(stadiumRaw);
+  const referee = displayValue(refereeRaw);
+  const weatherRaw = first(findDeep(content, ["weather", "temperature"]), findDeep(payload, ["weather"]));
+  const weatherText = displayValue(weatherRaw);
 
   const homeId = String(general?.homeTeam?.id || "");
   const awayId = String(general?.awayTeam?.id || "");
@@ -124,19 +165,19 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
     <section className="info-card">
       <div className="card-heading"><span>MAÇ BİLGİLERİ VE İSTATİSTİKLER</span><small>FotMob {fotmobId ? `· ${fotmobId}` : ""}</small></div>
       <div className="info-grid">
-        <div><span>Organizasyon / Hafta</span><strong>{[asText(general?.leagueName), general?.matchRound ? `${asText(general.matchRound)}. Hafta` : ""].filter(Boolean).join(" · ") || "Veri yok"}</strong></div>
-        <div><span>Stadyum</span><strong>{asText(venue) || "Veri yok"}</strong></div>
-        <div><span>Hakem</span><strong>{asText(referee) || "Veri yok"}</strong></div>
+        <div><span>Organizasyon / Hafta</span><strong>{[displayValue(first(general?.leagueName, findDeep(payload, ["leagueName", "tournamentName"]))), first(general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"])) ? `${displayValue(first(general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"])))}. Hafta` : ""].filter(Boolean).join(" · ") || "Veri yok"}</strong></div>
+        <div><span>Stadyum</span><strong>{venue || "Veri yok"}</strong></div>
+        <div><span>Hakem</span><strong>{referee || "Veri yok"}</strong></div>
         <div><span>Hava durumu</span><strong>{weatherText || "Veri yok"}</strong></div>
       </div>
       {stats.length ? <div className="fotmob-stat-list">{stats.map((item: any, index: number) => <div className="fotmob-stat-row" key={item.key || item.title || index}>
-        <span>{asText(item.stats[0])}</span><div><small>{item.title || item.key || "İstatistik"}</small><div className="fotmob-stat-track"><i style={{ width: `${Math.max(0, Math.min(100, Number(item.stats[0]) / Math.max(1, Number(item.stats[0]) + Number(item.stats[1])) * 100))}%` }} /></div></div><span>{asText(item.stats[1])}</span>
+        <span>{asText(item.values[0])}</span><div><small>{displayValue(first(item.title, item.name, item.key, "İstatistik"))}</small><div className="fotmob-stat-track"><i style={{ width: `${Math.max(0, Math.min(100, Number(item.values[0]) / Math.max(1, Number(item.values[0]) + Number(item.values[1])) * 100))}%` }} /></div></div><span>{asText(item.values[1])}</span>
       </div>)}</div> : <p className="match-overview-note">Bu maç için FotMob takım istatistiği bulunmuyor.</p>}
       {teamForm ? <div className="match-team-form">
         <div className="card-heading"><span>TAKIM FORMU</span><small>{teamForm.leagueName || "Son 5 maç"}</small></div>
         <div className="match-form-grid">
-          <FormBar name={teamForm.homeName} value={teamForm.home} />
-          <FormBar name={teamForm.awayName} value={teamForm.away} />
+          <FormBar name={teamForm.homeName} value={first(general?.homeTeam?.form, general?.homeTeam?.recentForm, content?.homeTeamForm, content?.form?.home, teamForm.home)} />
+          <FormBar name={teamForm.awayName} value={first(general?.awayTeam?.form, general?.awayTeam?.recentForm, content?.awayTeamForm, content?.form?.away, teamForm.away)} />
         </div>
       </div> : null}
     </section>
