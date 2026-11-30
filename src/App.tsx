@@ -7,6 +7,7 @@ import { IddaaLineupPanel } from "./components/IddaaLineupPanel";
 import { IddaaLeagueHub } from "./components/IddaaLeagueHub";
 import { settleMarketOutcome, type MatchResult } from "./utils/marketSettlement";
 import { IDDAA_LEAGUES } from "./lib/iddaaLeagues";
+import { MatchOverviewData } from "./components/MatchOverviewData";
 
 type MatchLiveState = { status: number; homeScore: string | null; awayScore: string | null; minute: string | null };
 type DisplayMatch = BulletinMatch & { sourceRecords: BulletinMatch[]; liveMinute?: string | null };
@@ -161,23 +162,17 @@ function Overview({ match }: { match: DisplayMatch }) {
     String(homeScore) !== "" && String(awayScore) !== "";
   return (
     <div className="detail-content">
-      <div className="overview-cards">
-        <article className="info-card">
-          <div className="card-heading"><span>MAÇ BİLGİSİ</span><small>Kaynakta bulunan alanlar</small></div>
-          <div className="info-grid">
-            <div><span>Lig kodu</span><strong>{match.fields.leagueCode || "—"}</strong></div>
-            <div><span>Başlangıç</span><strong>{match.time || "—"}</strong></div>
-            <div><span>Durum</span><strong>{statusLabel(match.status)}</strong></div>
-            <div><span>Skor</span><strong>{hasScore ? `${homeScore} – ${awayScore}` : "—"}</strong></div>
-            <div><span>Hakem</span><strong>Veri yok</strong></div>
-            <div><span>Hava durumu</span><strong>Veri yok</strong></div>
-          </div>
-        </article>
-        <div className="info-card"><div className="card-heading"><span>TAKIM FORMU</span><small>İddaa lig verisi</small></div><p>Takım formu, seçilen ligin İddaa istatistik merkezinden görüntülenir.</p></div>
-      </div>
+      <MatchOverviewData match={match} />
       <section className="info-card">
-        <div className="card-heading"><span>MEVCUT ORANLAR</span><small>Orijinal market alanlarından</small></div>
-        <div className="market-grid-detail">{markets.map((market) => <MarketCard key={market.key} market={market} match={match} />)}</div>
+        <div className="card-heading"><span>MAÇ BİLGİSİ</span><small>İddaa bülteni</small></div>
+        <div className="info-grid">
+          <div><span>Lig</span><strong>{String(match.fields.competitionName || match.fields.leagueCode || "—")}</strong></div>
+          <div><span>Tarih / Saat</span><strong>{match.date || "—"} · {match.time || "—"}</strong></div>
+          <div><span>Durum</span><strong>{statusLabel(match.status)}</strong></div>
+          <div><span>Skor</span><strong>{hasScore ? `${homeScore} – ${awayScore}` : "—"}</strong></div>
+          <div><span>Hakem</span><strong>{String(match.fields.referee || "Veri yok")}</strong></div>
+          <div><span>Hava durumu</span><strong>{String(match.fields.weather || "Veri yok")}</strong></div>
+        </div>
       </section>
     </div>
   );
