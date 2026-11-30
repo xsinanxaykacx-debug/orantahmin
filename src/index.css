@@ -509,3 +509,108 @@ button { cursor: pointer; }
 .h2h-fill-1{background:#d49a32}
 .h2h-fill-2{background:#bd4b55}
 @media(max-width:560px){.match-form-grid{grid-template-columns:1fr;gap:14px}}
+
+
+/* Match overview standings: colored, spaced columns without horizontal scrolling. */
+.fotmob-match-data .fotmob-standings-table {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fotmob-match-data .league-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+.fotmob-match-data .fotmob-standings-table th {
+  padding: 10px 5px;
+  color: var(--muted, #8490a0);
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+}
+.fotmob-match-data .fotmob-standings-table td {
+  height: 38px;
+  padding: 8px 5px;
+  background: var(--surface-2, #202633);
+  border: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fotmob-match-data .fotmob-standings-table tbody tr:hover td {
+  background: var(--surface-hover, #293448);
+}
+.fotmob-match-data .fotmob-standings-table tbody td:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.fotmob-match-data .fotmob-standings-table tbody td:last-child {
+  border-radius: 0 7px 7px 0;
+}
+.fotmob-match-data .fotmob-standings-table th:nth-child(1),
+.fotmob-match-data .fotmob-standings-table td:nth-child(1) { width: 6%; }
+.fotmob-match-data .fotmob-standings-table th:nth-child(2),
+.fotmob-match-data .fotmob-standings-table td:nth-child(2) { width: 26%; }
+.fotmob-match-data .fotmob-standings-table th:nth-child(3),
+.fotmob-match-data .fotmob-standings-table td:nth-child(3) { width: 7%; }
+.fotmob-match-data .fotmob-standings-table th:nth-child(4),
+.fotmob-match-data .fotmob-standings-table td:nth-child(4),
+.fotmob-match-data .fotmob-standings-table th:nth-child(5),
+.fotmob-match-data .fotmob-standings-table td:nth-child(5),
+.fotmob-match-data .fotmob-standings-table th:nth-child(6),
+.fotmob-match-data .fotmob-standings-table td:nth-child(6) { width: 6%; }
+.fotmob-match-data .fotmob-standings-table th:nth-child(7),
+.fotmob-match-data .fotmob-standings-table td:nth-child(7) { width: 12%; }
+.fotmob-match-data .fotmob-standings-table th:nth-child(8),
+.fotmob-match-data .fotmob-standings-table td:nth-child(8) { width: 9%; }
+.fotmob-match-data .fotmob-standings-table th:nth-child(9),
+.fotmob-match-data .fotmob-standings-table td:nth-child(9) { width: 10%; }
+.fotmob-match-data .fotmob-standings-table .standing-team-name {
+  text-align: left;
+  padding-left: 10px;
+  font-weight: 700;
+}
+.fotmob-match-data .fotmob-standings-table .standing-position {
+  color: var(--muted, #98a4b5);
+  font-weight: 800;
+}
+.fotmob-match-data .fotmob-standings-table .position-top { color: #39b982; }
+.fotmob-match-data .fotmob-standings-table .position-bottom { color: #e36b73; }
+.fotmob-match-data .fotmob-standings-table .standing-win { color: #42bf88; font-weight: 800; }
+.fotmob-match-data .fotmob-standings-table .standing-draw { color: #d9a944; font-weight: 800; }
+.fotmob-match-data .fotmob-standings-table .standing-loss { color: #df737b; font-weight: 800; }
+.fotmob-match-data .fotmob-standings-table .standing-goals { color: var(--text-color, #dce5f3); }
+.fotmob-match-data .fotmob-standings-table .standing-positive { color: #42bf88; font-weight: 800; }
+.fotmob-match-data .fotmob-standings-table .standing-negative { color: #df737b; font-weight: 800; }
+.fotmob-match-data .fotmob-standings-table .standing-neutral { color: #d9a944; font-weight: 800; }
+.fotmob-match-data .fotmob-standings-table .standing-points b {
+  display: inline-block;
+  min-width: 27px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(45, 145, 220, .15);
+  color: #65b8f2;
+  font-weight: 900;
+}
+.fotmob-match-data .fotmob-standings-table tr.is-match-team .standing-team-name {
+  color: var(--accent-color, #4da3e6);
+}
+.fotmob-match-data .fotmob-standings-table tr.is-match-team td {
+  background: rgba(57, 145, 210, .09);
+}
+@media (max-width: 760px) {
+  .fotmob-match-data .fotmob-standings-table { font-size: 10px; }
+  .fotmob-match-data .fotmob-standings-table th,
+  .fotmob-match-data .fotmob-standings-table td { padding: 7px 2px; font-size: 9px; }
+  .fotmob-match-data .fotmob-standings-table th:nth-child(2),
+  .fotmob-match-data .fotmob-standings-table td:nth-child(2) { width: 25%; }
+  .fotmob-match-data .fotmob-standings-table .standing-team-name { padding-left: 5px; }
+  .fotmob-match-data .fotmob-standings-table .standing-points b { min-width: 20px; padding: 3px 3px; }
+}
