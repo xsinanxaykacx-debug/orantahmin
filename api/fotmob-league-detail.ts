@@ -23,6 +23,7 @@ export default async function handler(req: Req, res: Res) {
         dataLeagueId = Number(matchDetails?.general?.parentLeagueId || matchDetails?.general?.leagueId || dataLeagueId);
       }
     }
+    let data: any = null;
     // FotMob lig tablosunu artık doğrudan lig sayfasının SSR __NEXT_DATA__ verisinde sunuyor.
     // /api/data/* uç noktaları 401 döndürebildiğinden önce robots.txt tarafından izin verilen
     // HTML sayfasını oku; puan tablosu ve fikstür aynı pageProps içinde bulunur.
