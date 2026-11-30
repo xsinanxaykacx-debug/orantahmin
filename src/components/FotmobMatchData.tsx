@@ -140,8 +140,15 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
       })
       .then(async response => {
         if (!response) return null;
-        const body = await response.json() as FotmobPayload;
-        if (!response.ok) throw new Error(body.error || "FotMob maç detayları alınamadı.");
+        const raw = await response.text();
+        let body: FotmobPayload;
+        try {
+          body = JSON.parse(raw) as FotmobPayload;
+        } catch {
+          const preview = raw.replace(/\\s+/g, " ").slice(0, 180);
+          throw new Error(`FotMob API JSON yerine geçersiz yanıt döndürdü (HTTP ${response.status}): ${preview || "Boş yanıt"}`);
+        }
+        if (!response.ok) throw new Error(body.error || `FotMob maç detayları alınamadı (HTTP ${response.status}).`);
         return body.data;
       })
       .then(data => { if (!controller.signal.aborted && data) setPayload(data); })
