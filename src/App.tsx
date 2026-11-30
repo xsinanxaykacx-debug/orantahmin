@@ -446,11 +446,17 @@ function App() {
   const availableLeagues = useMemo(() => {
     const counts = new Map<string, number>();
     for (const match of allMatchesForFilters) {
+      if (selectedDate !== "all" && matchDateKey(match) !== selectedDate) continue;
       const league = match.fields.leagueCode?.trim() || "Lig kodu bulunmuyor";
       counts.set(league, (counts.get(league) || 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], "tr"));
-  }, [allMatchesForFilters]);
+  }, [allMatchesForFilters, selectedDate]);
+
+  useEffect(() => {
+    const availableLeagueNames = new Set(availableLeagues.map(([league]) => league));
+    setSelectedLeagues(current => current.filter(league => availableLeagueNames.has(league)));
+  }, [availableLeagues]);
 
   const applyMatchFilters = (rows: DisplayMatch[]) => rows.filter(match => {
     if (selectedDate !== "all" && matchDateKey(match) !== selectedDate) return false;
