@@ -70,6 +70,31 @@ function displayValue(value: any): string {
   }
   return "";
 }
+
+function findLabeledValue(value: any, labels: string[], depth = 0): any {
+  if (!value || typeof value !== "object" || depth > 10) return undefined;
+  const wanted = new Set(labels.map(label => label.toLowerCase()));
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const label = first(item?.title, item?.label, item?.name, item?.key, item?.text);
+      if (label != null && wanted.has(String(label).toLowerCase())) {
+        const result = first(item?.value, item?.content, item?.description, item?.data, item?.textValue);
+        if (result != null) return result;
+      }
+      const nested = findLabeledValue(item, labels, depth + 1);
+      if (nested !== undefined) return nested;
+    }
+    return undefined;
+  }
+  for (const [key, child] of Object.entries(value)) {
+    if (wanted.has(key.toLowerCase()) && child != null && child !== "") return child;
+  }
+  for (const child of Object.values(value)) {
+    const nested = findLabeledValue(child, labels, depth + 1);
+    if (nested !== undefined) return nested;
+  }
+  return undefined;
+}
 function Score({ value }: { value: any }) { return <b>{value == null || value === "" ? "—" : asText(value)}</b>; }
 
 function FormBar({ name, value }: { name: string; value: any }) {
@@ -129,7 +154,7 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
   }, [match.matchId]);
 
   const content = payload?.content || {};
-  const statsSource = content?.stats || content?.matchFacts?.stats || payload?.stats;
+  const statsSource = first(content?.stats, content?.matchFacts?.stats, payload?.stats);
   const stats = useMemo(() => flattenStats(statsSource).slice(0, 16), [statsSource]);
   const tableRoot = content?.table?.data?.table || content?.table?.table || content?.table;
   const tableRows = asArray(tableRoot?.[tableMode] || tableRoot?.all || tableRoot?.table?.[tableMode]);
@@ -138,12 +163,14 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
   const facts = content?.matchFacts || {};
   const events = asArray(facts?.events?.events || facts?.events);
   const general = payload?.general || {};
-  const stadiumRaw = first(findDeep(payload, ["Stadium", "venue"]), general?.venue, payload?.header?.venue);
-  const refereeRaw = first(findDeep(payload, ["Referee", "referee"]), general?.referee, payload?.header?.referee);
+  const stadiumRaw = first(findDeep(payload, ["Stadium", "venue"]), findLabeledValue(payload, ["Stadium", "Venue"]), general?.venue, payload?.header?.venue);
+  const refereeRaw = first(findDeep(payload, ["Referee", "referee"]), findLabeledValue(payload, ["Referee"]), general?.referee, payload?.header?.referee);
   const venue = displayValue(stadiumRaw);
   const referee = displayValue(refereeRaw);
-  const weatherRaw = first(findDeep(content, ["weather", "temperature"]), findDeep(payload, ["weather"]));
-  const weatherText = displayValue(weatherRaw);
+  const weatherRaw = first(findDeep(content, ["weather"]), findDeep(payload, ["weather"]), findLabeledValue(payload, ["Weather", "Hava", "Temperature"]));
+  const weatherText = weatherRaw && typeof weatherRaw === "object"
+    ? [first(weatherRaw.temperature, weatherRaw.temp), first(weatherRaw.description, weatherRaw.condition, weatherRaw.text)].map(displayValue).filter(Boolean).join(" · ")
+    : displayValue(weatherRaw);
 
   const homeId = String(general?.homeTeam?.id || "");
   const awayId = String(general?.awayTeam?.id || "");
@@ -165,7 +192,7 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
     <section className="info-card">
       <div className="card-heading"><span>MAÇ BİLGİLERİ VE İSTATİSTİKLER</span><small>FotMob {fotmobId ? `· ${fotmobId}` : ""}</small></div>
       <div className="info-grid">
-        <div><span>Organizasyon / Hafta</span><strong>{[displayValue(first(general?.leagueName, findDeep(payload, ["leagueName", "tournamentName"]))), first(general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"])) ? `${displayValue(first(general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"])))}. Hafta` : ""].filter(Boolean).join(" · ") || "Veri yok"}</strong></div>
+        <div><span>Organizasyon / Hafta</span><strong>{[displayValue(first(general?.leagueName, findDeep(payload, ["leagueName", "tournamentName"]), findLabeledValue(payload, ["Competition", "League", "Turnuva", "Lig"]))), first(general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"]), findLabeledValue(payload, ["Round", "Matchday", "Week", "Hafta"])) ? `${displayValue(first(general?.matchRound, general?.round, findDeep(payload, ["matchRound", "round"])))}. Hafta` : ""].filter(Boolean).join(" · ") || "Veri yok"}</strong></div>
         <div><span>Stadyum</span><strong>{venue || "Veri yok"}</strong></div>
         <div><span>Hakem</span><strong>{referee || "Veri yok"}</strong></div>
         <div><span>Hava durumu</span><strong>{weatherText || "Veri yok"}</strong></div>
@@ -176,8 +203,8 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
       {teamForm ? <div className="match-team-form">
         <div className="card-heading"><span>TAKIM FORMU</span><small>{teamForm.leagueName || "Son 5 maç"}</small></div>
         <div className="match-form-grid">
-          <FormBar name={teamForm.homeName} value={first(general?.homeTeam?.form, general?.homeTeam?.recentForm, content?.homeTeamForm, content?.form?.home, teamForm.home)} />
-          <FormBar name={teamForm.awayName} value={first(general?.awayTeam?.form, general?.awayTeam?.recentForm, content?.awayTeamForm, content?.form?.away, teamForm.away)} />
+          <FormBar name={teamForm.homeName} value={first(findDeep(general?.homeTeam, ["form", "recentForm"]), findDeep(content, ["homeTeamForm", "homeForm"]), content?.form?.home, teamForm.home)} />
+          <FormBar name={teamForm.awayName} value={first(findDeep(general?.awayTeam, ["form", "recentForm"]), findDeep(content, ["awayTeamForm", "awayForm"]), content?.form?.away, teamForm.away)} />
         </div>
       </div> : null}
     </section>
