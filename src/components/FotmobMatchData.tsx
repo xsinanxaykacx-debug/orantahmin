@@ -107,6 +107,11 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
   const homeId = String(general?.homeTeam?.id || "");
   const awayId = String(general?.awayTeam?.id || "");
   const h2hSummary = h2h?.summary || h2h?.stats || {};
+  const h2hCount = (value: any): number => {
+    const item = value && typeof value === "object" ? value as Record<string, any> : null;
+    const count = Number(item ? first(item.count, item.value, item.matches) : value);
+    return Number.isFinite(count) ? count : 0;
+  };
   const teamRows = tableRows.filter((row: any) => {
     const id = String(row?.id ?? row?.teamId ?? "");
     const name = norm(first(row?.name, row?.team?.name, row?.shortName));
@@ -139,9 +144,8 @@ export function FotmobMatchData({ match, teamForm }: { match: Match; teamForm?: 
     <section className="info-card">
       <div className="card-heading"><span>İKİLİ REKABET</span><small>FotMob H2H</small></div>
       {Object.keys(h2hSummary).length ? <div className="h2h-bars">{Object.entries(h2hSummary).slice(0, 3).map(([key, value], index) => {
-        const count = Number(typeof value === "object" ? first(value?.count, value?.value, value?.matches) : value);
-        const safeCount = Number.isFinite(count) ? count : 0;
-        const total = Object.values(h2hSummary).reduce((sum: number, item: any) => sum + (Number(typeof item === "object" ? first(item?.count, item?.value, item?.matches) : item) || 0), 0);
+        const safeCount = h2hCount(value);
+        const total = Object.values(h2hSummary).reduce((sum: number, item: any) => sum + h2hCount(item), 0);
         const label = key === "0" ? "Ev sahibi galibiyeti" : key === "1" ? "Beraberlik" : key === "2" ? "Deplasman galibiyeti" : key.replace(/([A-Z])/g, " $1");
         return <div className="h2h-bar-row" key={key}><div><span>{label}</span><b>{safeCount}</b></div><div className="h2h-bar-track"><i className={`h2h-bar-fill h2h-fill-${index}`} style={{ width: `${total ? safeCount / total * 100 : 0}%` }} /></div></div>;
       })}</div> : null}
