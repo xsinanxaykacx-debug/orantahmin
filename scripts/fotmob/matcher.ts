@@ -13,6 +13,7 @@ export type FotMobFixture = {
   home: string;
   away: string;
   league: string;
+  leagueId?: number;
   status?: unknown;
   time?: unknown;
 };
@@ -386,6 +387,7 @@ export function matchBulletinToFotMob(
       fotmobHome: state === "matched" ? selected?.home ?? null : null,
       fotmobAway: state === "matched" ? selected?.away ?? null : null,
       league: state === "matched" ? selected?.league ?? null : null,
+      fotmobLeagueId: state === "matched" ? selected?.leagueId ?? null : null,
       leagueCode,
       groupId: row.fields?.groupId ?? null,
       subgroupId: row.fields?.subgroupId ?? null,
@@ -501,6 +503,8 @@ export async function fetchFotMobFixtures(
     const data = (await response.json()) as {
       leagues?: Array<{
         name?: string;
+        id?: number;
+        primaryId?: number;
         matches?: Array<{
           id?: number | string;
           home?: { name?: string };
@@ -528,6 +532,7 @@ export async function fetchFotMobFixtures(
             home,
             away,
             league: league.name || "",
+            leagueId: Number(league.id || league.primaryId) || undefined,
             status: match.status,
             time: match.time,
           },
